@@ -22,4 +22,7 @@ if (process.env.NODE_ENV !== "production") {
   globalForDb.pgPool = pool;
 }
 
-export const db = drizzle(pool);
+export const db = drizzle({
+	client: pool,
+	casing: "snake_case" 
+	});

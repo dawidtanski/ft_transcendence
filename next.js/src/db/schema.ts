@@ -37,9 +37,9 @@ export const usersTable = pgTable(
 export const chatsTable = pgTable("chats",
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    firstUserId: integer("first_user_id").notNull().references(() => usersTable.id),
-    secondUserId: integer("second_user_id").notNull().references(() => usersTable.id),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    firstUserId: integer().notNull().references(() => usersTable.id),
+    secondUserId: integer().notNull().references(() => usersTable.id),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     unique("chats_users_unique").on(
@@ -57,10 +57,10 @@ export const messagesTable = pgTable(
   "messages",
   {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    chatId: integer("chat_id").notNull().references(() => chatsTable.id),
-    senderId: integer("sender_id").notNull().references(() => usersTable.id),
-    body: text("body").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    chatId: integer().notNull().references(() => chatsTable.id),
+    senderId: integer().notNull().references(() => usersTable.id),
+    body: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("messages_chat_history_idx").on(
@@ -85,17 +85,20 @@ export const oauthAccountsTable = pgTable("oauth_accounts",{
 	unique().on(table.provider, table.provider_sub),
 ]);
 
-export const sessionsTable = pgTable("sessions",{
-	token_hash: varchar({ length: 255 }).primaryKey(),
-	user_id: integer()
-		.notNull()
+// Both password and OAuth logins must use this same session table.
+// Only the SHA-256 digest of the random browser token is stored here.
+export const loginSessionsTable = pgTable("login_sessions", {
+	tokenHash: varchar("token_hash", { length: 64 }).primaryKey(),
+	userId: integer("user_id").notNull()
 		.references(() => usersTable.id, { onDelete: "cascade" }),
-	expires_at: timestamp({ withTimezone: true, mode: "date" }).notNull(),
-	},
-	(table) => [
-	index("sessions_user_id_idx").on(table.user_id),
-	]
-);
+	createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+	idleExpiresAt: timestamp("idle_expires_at", { withTimezone: true }).notNull(),
+}, (table) => [
+	index("login_sessions_user_idx").on(table.userId),
+	index("login_sessions_expiry_idx").on(table.expiresAt),
+	index("login_sessions_idle_expiry_idx").on(table.idleExpiresAt),
+]);
 
 export const oauthLoginAttemptsTable = pgTable("oauth_login_attempts",{
 	
@@ -107,24 +110,12 @@ export const oauthLoginAttemptsTable = pgTable("oauth_login_attempts",{
 	}
 )
 
-// export const googleTokenTable = pgTable("tokens", {
-// 	iss: varchar({ length: 255 }).notNull(),
-// 	azp: varchar({ length: 255 }).notNull(),
-// 	aud: varchar({ length: 255 }).notNull(),
-// 	sub: varchar({ length: 255 }).notNull(),
-// 	at_hash: varchar({ length: 255 }).primaryKey().notNull(),
-// 	hd: varchar({ length: 255 }).notNull(),
-// 	email: varchar({ length: 255 }).notNull(),
-// 	email_verified: boolean(),
-// 	iat: integer(),	// might be problem with overloading
-// 	exp: integer().notNull(), // might be problem with overloading
-// 	nonce: integer().notNull()
-// });
-
-// export const highlightsTable = pgTable("highlights",{
-
-// });
-
-// export conwt userAchievementsTable = pgTable("achievements",{
-
-// });
+// A shared database counter, not a process-local Map. This also works when
+// requests reach different Next.js processes using the same database.
+export const loginRateLimitsTable = pgTable("login_rate_limits", {
+	keyHash: varchar("key_hash", { length: 64 }).primaryKey(),
+	attempts: integer("attempts").notNull(),
+	resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+}, (table) => [
+	index("login_rate_limits_reset_idx").on(table.resetAt),
+]);

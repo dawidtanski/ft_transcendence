@@ -45,9 +45,9 @@ export async function findOrCreateGoogleUser(
       .insert(usersTable)
       .values({
         nickname: `google_${randomBytes(16).toString("hex")}`,
-        email: identity.email,
+        email: identity.email.trim().toLowerCase(),
       })
-      .onConflictDoNothing({ target: usersTable.email })
+      .onConflictDoNothing()
       .returning({ id: usersTable.id });
 
     if (!user) {

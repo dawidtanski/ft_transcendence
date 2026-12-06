@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { getAuthConfig, IDLE_SECONDS, SESSION_SECONDS } from "./config";
 
 
-import { sessionsTable, usersTable } from "@/db/schema";
+import { loginSessionsTable as sessions, usersTable } from "@/db/schema"
 
 type NewSession = { token: string; expiresAt: Date };
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -84,23 +84,4 @@ export async function requireUser() {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   return user;
-}
-
-
-
-export const SESSION_COOKIE = "__Host-session";
-
-export const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: true,
-  sameSite: "lax",
-  path: "/",
-} as const;
-
-const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-
-export async function deleteSession(token: string) {
-  await db
-    .delete(sessionsTable)
-    .where(eq(sessionsTable.token_hash, hashToken(token)));
 }

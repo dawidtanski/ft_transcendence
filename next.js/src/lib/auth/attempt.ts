@@ -5,7 +5,7 @@ import { and, eq, gt } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { oauthLoginAttemptsTable } from "@/db/schema";
-import { hashToken, randomToken } from "./session";
+import { hashToken, randomToken } from "./token";
 
 export const LOGIN_COOKIE = "__Host-oauth-attempt";
 export const LOGIN_DURATION_SECONDS = 10 * 60;
@@ -42,3 +42,10 @@ export async function consumeLoginAttempt(token: string) {
 
   return attempt ?? null;
 }
+
+export const LOGIN_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "lax",
+  path: "/",
+} as const;

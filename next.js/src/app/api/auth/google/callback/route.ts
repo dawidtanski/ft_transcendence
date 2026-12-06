@@ -1,5 +1,8 @@
 import * as client from "openid-client";
 import { NextRequest, NextResponse } from "next/server";
+import { createSession, setSessionCookie } from "@/lib/auth/session";
+import { getAuthConfig } from "@/lib/auth/config";
+
 
 import {
   appUrl,
@@ -8,6 +11,7 @@ import {
 } from "@/lib/auth/google";
 
 import {
+  LOGIN_COOKIE_OPTION,	
   consumeLoginAttempt,
   LOGIN_COOKIE,
 } from "@/lib/auth/attempt";
@@ -30,7 +34,7 @@ function finish(response: NextResponse): NextResponse {
   response.headers.set("Cache-Control", "no-store");
 
   response.cookies.set(LOGIN_COOKIE, "", {
-    ...COOKIE_OPTIONS,
+    ...LOGIN_COOKIE_OPTIONS,
     maxAge: 0,
   });
 
@@ -107,19 +111,11 @@ export async function GET(request: NextRequest) {
       email: claims.email,
     });
 
-    const previousToken =
-      request.cookies.get(SESSION_COOKIE)?.value;
-
-    const session = await createSession(userId, previousToken);
-
-    const response = NextResponse.redirect(appUrl("/profilePage"));
-
-    response.cookies.set(SESSION_COOKIE, session.token, {
-      ...COOKIE_OPTIONS,
-      expires: session.expiresAt,
-    });
-
-    return finish(response);
+	const previousToken = request.cookies.get(getAuthConfig().cookieName)?.value;
+	const session = await createSession(userId, previousToken);
+	const response = NextResponse.redirect(appUrl("/account"));
+	setSessionCookie(response, session);
+	return finish(response);
   } catch (error) {
     if (error instanceof EmailAlreadyUsedError) {
       return failure("email_in_use");

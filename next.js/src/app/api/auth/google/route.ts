@@ -10,8 +10,8 @@ import {
   createLoginAttempt,
   LOGIN_COOKIE,
   LOGIN_DURATION_SECONDS,
+  LOGIN_COOKIE_OPTIONS,
 } from "@/lib/auth/attempt";
-import { COOKIE_OPTIONS } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,10 +38,11 @@ export async function GET() {
     const response = NextResponse.redirect(authorizationUrl);
 
     response.headers.set("Cache-Control", "no-store");
-    response.cookies.set(LOGIN_COOKIE, attempt.token, {
-      ...COOKIE_OPTIONS,
-      maxAge: LOGIN_DURATION_SECONDS,
-    });
+    
+	response.cookies.set(LOGIN_COOKIE, attempt.token, {
+  ...LOGIN_COOKIE_OPTIONS,
+  maxAge: LOGIN_DURATION_SECONDS,
+});
 
     return response;
   } catch {

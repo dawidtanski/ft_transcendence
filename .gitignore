@@ -7,3 +7,4 @@
 .env.local
 next.js/tests/
 OAUTH_2_1_GUIDE.md
+/INTEGRACJA_OAUTH_EMAIL_PANEL.md

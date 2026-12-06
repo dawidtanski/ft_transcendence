@@ -1,8 +1,10 @@
-import "server-only";
+import "server-only"
 
+import { getAuthConfig } from "./config";
 import * as client from "openid-client";
 
 const issuerUrl = new URL("https://accounts.google.com");
+
 
 let configPromise: Promise<client.Configuration> | undefined;
 
@@ -36,6 +38,9 @@ export function getGoogleRedirectUri(): string {
   }
 
   const url = new URL(value);
+  if (url.origin !== getAuthConfig().origin) {
+  throw new Error("Google redirect origin must match APP_ORIGIN.");
+}
 
   if (
     url.protocol !== "https:" ||

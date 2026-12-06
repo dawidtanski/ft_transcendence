@@ -1,3 +1,4 @@
+import styles from "@/components/auth/auth.module.css";
 import PasswordLoginForm from "@/components/auth/PasswordLoginForm";
 import RegisterForm from "@/components/auth/RegisterForm";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -12,15 +13,21 @@ const errors: Record<string, string> = {
   oauth: "Google sign-in failed or was canceled. Please try again.",
 };
 export default async function SignInPage({ searchParams }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[]; mode?: string | string[] }>;
 }) {
   if (await getCurrentUser()) redirect("/account");
-  const { error } = await searchParams;
-  return <section className="mx-auto max-w-lg space-y-6 p-6">
-    <h1>Sign in</h1>
-    {typeof error === "string" && <p role="alert">{errors[error] ?? errors.oauth}</p>}
-    <PasswordLoginForm />
-    <a href="/api/auth/google">Continue with Google</a>
-    <RegisterForm />
+  const { error, mode } = await searchParams;
+  const registering = mode === "register";
+  return <section className={styles.card}>
+    <h1>{registering ? "Create an account" : "Sign in"}</h1>
+    {typeof error === "string" && <p role="alert">{Object.hasOwn(errors, error) ? errors[error] : errors.oauth}</p>}
+    {registering ? <RegisterForm /> : <PasswordLoginForm />}
+    <a className={styles.google} href="/api/auth/google">Continue with Google</a>
+    <p className={styles.switchMode}>
+      {registering ? "Already have an account? " : "New here? "}
+      <a href={registering ? "/sign-in" : "/sign-in?mode=register"}>
+        {registering ? "Sign in" : "Create an account"}
+      </a>
+    </p>
   </section>;
 }

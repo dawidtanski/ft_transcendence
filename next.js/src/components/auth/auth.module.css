@@ -8,3 +8,14 @@
 .account { max-width: 38rem; margin: 3rem auto; padding: 1.5rem; }
 .account dt { font-weight: 600; margin-top: 1rem; }
 .account dd { margin: 0.25rem 0 1rem; overflow-wrap: anywhere; }
+.card { width: min(calc(100% - 2rem), 28rem); margin: clamp(1.5rem, 6vw, 4rem) auto; padding: clamp(1rem, 4vw, 2rem); align-self: flex-start; border: 1px solid #80808066; border-radius: 1rem; }
+.card h1 { font-size: 1.8rem; font-weight: 700; }
+.card .fields { border: 0; padding: 0; min-width: 0; }
+.fields legend { margin-bottom: 1rem; font-weight: 600; }
+.fields label { display: grid; gap: .4rem; }
+.fields button { background: #4338ca; color: white; border-color: #4338ca; font-weight: 600; }
+.card .message:empty { min-height: 0; }
+.card [role="alert"]:not(:empty), .card [role="status"]:not(:empty) { margin-top: .75rem; }
+.google { display: block; text-align: center; padding: .7rem; border: 1px solid currentColor; border-radius: .3rem; }
+.switchMode { text-align: center; margin-top: 1rem; }
+.switchMode a { text-decoration: underline; }

@@ -15,7 +15,7 @@ export const usersTable = pgTable(
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     nickname: varchar({ length: 50 }).notNull().unique(),
     name: varchar({ length: 50 }),
-    surName: varchar({ length: 50 }),
+    surName: varchar("surName", { length: 50 }),
     email: varchar({ length: 255 }).notNull().unique(),
     age: integer(),
     avatarURL: varchar("avatar_url")

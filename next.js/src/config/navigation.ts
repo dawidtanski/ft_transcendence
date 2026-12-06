@@ -6,7 +6,7 @@ export interface NavItem{
 export const navItems: NavItem[] = [
 	{ label: "Main page", href: "/" },
 	{ label: "Game", href: "/game" },
-	{ label: "Sign in/sign out", href: "/sign-in" },
+	{ label: "Sign in", href: "/sign-in" },
 	{ label: "Leaderboards", href: "/leaderboards" },
 ]
 

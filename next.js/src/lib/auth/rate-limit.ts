@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { loginRateLimitsTable as buckets } from "@/db/auth-tables";
+import { loginRateLimitsTable as buckets } from "@/db/schema";
 import { getAuthConfig } from "./config";
 import { AuthHttpError } from "./http";
 

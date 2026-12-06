@@ -11,7 +11,7 @@ import {
 } from "@/lib/auth/google";
 
 import {
-  LOGIN_COOKIE_OPTION,	
+  LOGIN_COOKIE_OPTIONS,	
   consumeLoginAttempt,
   LOGIN_COOKIE,
 } from "@/lib/auth/attempt";
@@ -20,12 +20,6 @@ import {
   EmailAlreadyUsedError,
   findOrCreateGoogleUser,
 } from "@/lib/auth/account";
-
-import {
-  COOKIE_OPTIONS,
-  createSession,
-  SESSION_COOKIE,
-} from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

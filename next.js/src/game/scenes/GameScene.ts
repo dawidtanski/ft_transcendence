@@ -27,9 +27,9 @@ export default class GameScene extends Phaser.Scene {
         this.load.setPath("/assets");
         this.load.image("sky", "sky.png");
         this.load.image("ground", "platform.png");
-        this.load.image("star", "star.png");
+        this.load.spritesheet("invader", "invader.png", { frameWidth: 48, frameHeight: 44 } );
         this.load.image("bomb", "bomb.png");
-        this.load.spritesheet("dude", "dude.png", { frameWidth: 32, frameHeight: 48 });
+        this.load.spritesheet("player", "player.png", { frameWidth: 48, frameHeight: 44 });
     }
 
     create() {
@@ -40,12 +40,34 @@ export default class GameScene extends Phaser.Scene {
             maxSize: 20,
             runChildUpdate: true,
         });
+
         this.player = new Player(this, 400, 550);
         this.cursors = this.input.keyboard!.createCursorKeys();
+        this.anims.create({
+            key: "left",
+            frames: [{ key: "player", frame: 0 }],
+            frameRate: 10,
+        });
+        this.anims.create({
+            key: "right",
+            frames: [{ key: "player", frame: 2 }],
+            frameRate: 10,
+        });
+        this.anims.create({
+            key: "turn",
+            frames: [{ key: "player", frame: 1 }],
+            frameRate: 20,
+        });
 
         this.invaders = this.physics.add.group({ classType: Invader });
         this.invaderDir = 1;
         this.invaderSpeed = INVADER_START_SPEED;
+        this.anims.create({
+            key: "move",
+            frames: this.anims.generateFrameNumbers("invader", { start: 0, end: 1 }),
+            frameRate: 2,
+            repeat: -1,
+        });
 
         for (let row = 0; row < INVADER_ROWS; row++)
         {
@@ -54,6 +76,7 @@ export default class GameScene extends Phaser.Scene {
                 const inv = new Invader(this, 40 + col * INVADER_SPACING_X, 60 + row * INVADER_SPACING_Y);
                 this.invaders.add(inv, true);   // true = add to scene as well
                 (inv.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+                inv.anims.play("move");
             }
         }
         this.physics.add.overlap(
@@ -81,6 +104,10 @@ export default class GameScene extends Phaser.Scene {
         {
             this.player.moveRight();
         }
+        else
+        {
+            this.player.anims.play("turn");
+        }
 
         const time = this.time.now;
         if (this.cursors.space.isDown && time > this.nextShotAt) {
@@ -94,7 +121,7 @@ export default class GameScene extends Phaser.Scene {
 
         // move all invaders
         alive.forEach((inv) => inv.setVelocityX(this.invaderDir * this.invaderSpeed));
-
+        
         // did any invader reach a side edge?
         const left = Math.min(...alive.map((i) => i.x));
         const right = Math.max(...alive.map((i) => i.x));

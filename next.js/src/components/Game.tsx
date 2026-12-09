@@ -40,5 +40,5 @@ export default function Game() {
     };
   }, []);
 
-  return <div ref={ref} className="w-full h-full" />;
+  return <div ref={ref} className="w-full h-full rounded-lg overflow-hidden" />;
 }

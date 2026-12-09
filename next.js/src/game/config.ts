@@ -6,7 +6,7 @@
 //   backgroundColor: "#87CEEB",
 // };
 
-export const PLAYER_SPEED = 5;
+export const PLAYER_SPEED = 4;
 export const PLAYER_SIZE = 50;
 
 export const INVADER_ROWS = 5;

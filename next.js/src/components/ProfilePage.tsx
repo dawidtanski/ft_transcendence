@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import LogoutButton from "@/components/auth/LogoutButton";
@@ -50,6 +51,14 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
   return (
     <section className="mx-auto w-full max-w-xl space-y-6 p-6">
       <h1 className="text-3xl font-bold">User dashboard</h1>
+      <Image
+        src={user.avatarURL}
+        alt={`Avatar of ${user.nickname}`}
+        width={112}
+        height={112}
+        unoptimized
+        className="rounded-full bg-gray-800 ring-2 ring-purple-500"
+      />
       <dl className="space-y-2">
         <div><dt>Nickname</dt><dd>{user.nickname}</dd></div>
         <div><dt>Email</dt><dd>{user.email}</dd></div>

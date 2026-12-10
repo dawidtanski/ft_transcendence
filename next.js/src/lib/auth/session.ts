@@ -76,7 +76,18 @@ export async function getCurrentUser() {
     name: usersTable.name, email: usersTable.email,
     avatarURL: usersTable.avatarURL, points: usersTable.points,
   }).from(usersTable).where(eq(usersTable.id, active.userId)).limit(1);
-  return user ?? null;
+
+  if (!user) return null;
+
+  const defaultAvatarURL = "https://api.dicebear.com/10.x/lorelei/svg?seed=default";
+
+  return {
+    ...user,
+    avatarURL:
+      !user.avatarURL || user.avatarURL === defaultAvatarURL
+        ? `https://api.dicebear.com/10.x/lorelei/svg?seed=user-${user.id}`
+        : user.avatarURL,
+  };
 }
 
 // Page helper. APIs should return 401 instead of redirecting an API caller.

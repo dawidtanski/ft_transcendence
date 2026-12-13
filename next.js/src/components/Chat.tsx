@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import UserSearch from "@/components/UserSearch";
 
 export default function Chat() {
   const [isOpen, setIsOpen] = useState(false);
@@ -36,15 +37,8 @@ export default function Chat() {
             </button>
           </header>
 
-          <input
-            type="search"
-            aria-label="Find friend"
-            placeholder="Find friend"
-            className="mt-4 rounded bg-gray-800 p-2"
-          />
-
-          <div className="mt-4 flex-1 overflow-y-auto">
-            Here will be dialog list
+          <div className="mt-4 flex-1 overflow-y-auto outline-none">
+            <UserSearch />
           </div>
         </aside>
       )}

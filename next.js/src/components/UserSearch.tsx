@@ -1,15 +1,23 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
+import UserAvatar from "@/components/UserAvatar";
 
-type SearchUser = {
+export type SearchUser = {
   id: number;
   nickname: string;
   avatarURL: string;
 };
 
-export default function UserSearch() {
+type UserSearchProps = {
+  onSelect: (user: SearchUser) => void;
+  disabled?: boolean;
+};
+
+export default function UserSearch({
+  onSelect,
+  disabled = false,
+}: UserSearchProps) {
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState<SearchUser[]>([]);
   const [loading, setLoading] = useState(false);
@@ -64,15 +72,16 @@ export default function UserSearch() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search]);
+  }, [query, search]);
 
   return (
-    <div className="mt-4 flex min-h-0 flex-1 flex-col ">
+    <div className="mt-4 flex min-h-0 flex-1 flex-col">
       <input
         type="search"
         aria-label="Find users"
         placeholder="Search by nickname"
         maxLength={50}
+        disabled={disabled}
         value={query}
         onChange={(event) => {
           const value = event.target.value;
@@ -105,21 +114,18 @@ export default function UserSearch() {
         {!loading && !error && (
           <ul className="space-y-2">
             {users.map((user) => (
-              <li
-                key={user.id}
-                className="flex items-center gap-3 rounded-lg bg-gray-800 p-3"
-              >
-                <Image
-                  src={user.avatarURL}
-                  alt=""
-                  width={40}
-                  height={40}
-                  unoptimized
-                  className="shrink-0 rounded-full bg-purple-50"
-                />
-                <span className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                  {user.nickname}
-                </span>
+              <li key={user.id}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onSelect(user)}
+                  className="flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-lg bg-gray-800 p-3 text-left hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 disabled:cursor-wait disabled:opacity-60"
+                >
+                  <UserAvatar user={user} size={40} />
+                  <span className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                    {user.nickname}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>

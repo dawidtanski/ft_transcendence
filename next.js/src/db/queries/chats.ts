@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { chatsTable } from "@/db/schema";
 
@@ -53,4 +53,29 @@ export async function findOrCreatePrivateChat(
 	}
 
 	return existing;
+}
+
+export async function findChatForUser(
+	chatId: number,
+	currentUserId: number,
+) {
+	const [chat] = await db
+		.select({
+			id: chatsTable.id,
+			firstUserId: chatsTable.firstUserId,
+			secondUserId: chatsTable.secondUserId,
+		})
+		.from(chatsTable)
+		.where(
+			and(
+				eq(chatsTable.id, chatId),
+				or(
+					eq(chatsTable.firstUserId, currentUserId),
+					eq(chatsTable.secondUserId, currentUserId),
+				),
+			),
+		)
+		.limit(1);
+
+	return chat ?? null;
 }

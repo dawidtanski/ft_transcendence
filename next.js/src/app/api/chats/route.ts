@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { findOrCreatePrivateChat } from "@/db/queries/chats";
+import { findOrCreatePrivateChat, getUserChats } from "@/db/queries/chats";
 import { usersTable } from "@/db/schema";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -11,6 +11,29 @@ import {
 } from "@/lib/auth/http";
 
 export const runtime = "nodejs";
+
+export async function GET() {
+	try {
+		const user = await getCurrentUser();
+
+		if (!user)
+		{
+			throw new AuthHttpError(401, "Please sign in.");
+		}
+
+		// Use the session owner, never a user ID supplied by the browser.
+		const chats = await getUserChats(user.id);
+
+		return jsonResponse({ chats });
+	} catch (error) {
+		if (error instanceof AuthHttpError)
+		{
+			return jsonResponse({ error: error.message }, error.status);
+		}
+
+		return jsonResponse({ error: "Could not load chats." }, 503);
+	}
+}
 
 export async function POST(request: Request) {
 	try {

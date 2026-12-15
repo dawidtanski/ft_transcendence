@@ -1,8 +1,73 @@
 import "server-only";
 
-import { and, eq, or } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
-import { chatsTable } from "@/db/schema";
+import { chatsTable, messagesTable, usersTable } from "@/db/schema";
+
+export async function getUserChats(currentUserId: number) {
+	if (
+		!Number.isSafeInteger(currentUserId) ||
+		currentUserId <= 0 ||
+		currentUserId > 2_147_483_647
+	) {
+		throw new Error("Invalid user ID.");
+	}
+
+	const recipient = alias(usersTable, "chat_recipient");
+
+	// Read the latest message for each chat, including chats without messages.
+	const lastMessage = db
+		.select({
+			id: messagesTable.id,
+			senderId: messagesTable.senderId,
+			body: messagesTable.body,
+			createdAt: messagesTable.createdAt,
+		})
+		.from(messagesTable)
+		.where(eq(messagesTable.chatId, chatsTable.id))
+		.orderBy(desc(messagesTable.createdAt), desc(messagesTable.id))
+		.limit(1)
+		.as("last_message");
+
+	return db
+		.select({
+			id: chatsTable.id,
+			createdAt: chatsTable.createdAt,
+			recipient: {
+				id: recipient.id,
+				nickname: recipient.nickname,
+				avatarURL: recipient.avatarURL,
+			},
+			lastMessage: {
+				id: lastMessage.id,
+				senderId: lastMessage.senderId,
+				body: lastMessage.body,
+				createdAt: lastMessage.createdAt,
+			},
+		})
+		.from(chatsTable)
+		.innerJoin(
+			recipient,
+			eq(recipient.id, sql<number>`case
+				when ${chatsTable.firstUserId} = ${currentUserId}
+				then ${chatsTable.secondUserId}
+				else ${chatsTable.firstUserId}
+			end`),
+		)
+		.leftJoinLateral(lastMessage, sql`true`)
+		.where(
+			or(
+				eq(chatsTable.firstUserId, currentUserId),
+				eq(chatsTable.secondUserId, currentUserId),
+			),
+		)
+		// Conversations with recent messages appear first.
+		.orderBy(
+			desc(sql`coalesce(${lastMessage.createdAt}, ${chatsTable.createdAt})`),
+			desc(chatsTable.id),
+		);
+}
 
 export async function findOrCreatePrivateChat(
 	currentUserId: number,

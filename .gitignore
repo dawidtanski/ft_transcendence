@@ -5,7 +5,5 @@
 /postgres/ca/
 /postgres/public/
 .env.local
-next.js/tests/
-OAUTH_2_1_GUIDE.md
-/INTEGRACJA_OAUTH_EMAIL_PANEL.md
 node_modules
+*.log

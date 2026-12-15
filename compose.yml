@@ -49,6 +49,7 @@ services:
         source: ./next.js/drizzle
         target: /src/app/drizzle
       - ./postgres/public:/etc/postgresql/tls:ro
+      - avatars-data:/src/app/uploads/avatars
 
   nginx:
     image: nginx:dev
@@ -126,6 +127,7 @@ services:
 volumes:
   pgadmin-data:
     name: pgadmin-data
+  avatars-data:
 
 networks:
   app-network:

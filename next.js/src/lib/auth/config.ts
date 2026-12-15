@@ -2,7 +2,7 @@ import "server-only";
 
 // These are deliberate project policy choices, not library defaults.
 export const SESSION_SECONDS = 8 * 60 * 60;
-export const IDLE_SECONDS = 30 * 60;
+export const IDLE_SECONDS = 180 * 60;
 
 export function getAuthConfig() {
 	const rawOrigin = process.env.APP_ORIGIN;

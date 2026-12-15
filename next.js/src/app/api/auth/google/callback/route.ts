@@ -1,4 +1,5 @@
 import * as client from "openid-client";
+import { logAuthError } from "@/lib/auth/log-error";
 import { NextRequest, NextResponse } from "next/server";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { getAuthConfig } from "@/lib/auth/config";
@@ -40,8 +41,8 @@ export async function GET(request: NextRequest) {
 
   try {
     callbackUrl = new URL(getGoogleRedirectUri());
-  } catch {
-    console.error("Invalid Google redirect URI configuration");
+  } catch (error) {
+    logAuthError("Invalid Google redirect URI configuration", "redirect_config", error);
 
     return finish(
       NextResponse.json(
@@ -58,6 +59,7 @@ export async function GET(request: NextRequest) {
     return finish(NextResponse.redirect(url));
   };
 
+  let stage = "read_login_cookie";
   try {
     const attemptToken = request.cookies.get(LOGIN_COOKIE)?.value;
 
@@ -65,16 +67,19 @@ export async function GET(request: NextRequest) {
       return failure("expired");
     }
 
+    stage = "consume_login_attempt";
     const attempt = await consumeLoginAttempt(attemptToken);
 
     if (!attempt) {
       return failure("expired");
     }
 
+    stage = "google_discovery";
     const config = await getGoogleConfig();
 
     callbackUrl.search = request.nextUrl.search;
 
+    stage = "exchange_authorization_code";
     const tokens = await client.authorizationCodeGrant(
       config,
       callbackUrl,
@@ -86,6 +91,7 @@ export async function GET(request: NextRequest) {
       },
     );
 
+    stage = "validate_identity";
     const claims = tokens.claims();
 
     if (
@@ -100,24 +106,26 @@ export async function GET(request: NextRequest) {
       return failure("identity");
     }
 
+    stage = "find_or_create_user";
     const userId = await findOrCreateGoogleUser({
       sub: claims.sub,
       email: claims.email,
     });
 
+    stage = "create_session";
 	const previousToken = request.cookies.get(getAuthConfig().cookieName)?.value;
 	const session = await createSession(userId, previousToken);
 	const response = NextResponse.redirect(appUrl("/account"));
+    stage = "set_session_cookie";
 	setSessionCookie(response, session);
 	return finish(response);
   } catch (error) {
     if (error instanceof EmailAlreadyUsedError) {
+      logAuthError("Google account email already in use", stage, error);
       return failure("email_in_use");
     }
 
-    console.error("Google callback failed", {
-      name: error instanceof Error ? error.name : "UnknownError",
-    });
+    logAuthError("Google callback failed", stage, error);
 
     return failure("oauth");
   }

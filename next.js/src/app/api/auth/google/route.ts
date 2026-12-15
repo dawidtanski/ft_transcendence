@@ -1,4 +1,5 @@
 import * as client from "openid-client";
+import { logAuthError } from "@/lib/auth/log-error";
 import { NextResponse } from "next/server";
 
 import {
@@ -17,14 +18,18 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  let stage = "google_discovery";
   try {
     const config = await getGoogleConfig();
+    stage = "create_login_attempt";
     const attempt = await createLoginAttempt();
 
+    stage = "pkce_challenge";
     const challenge = await client.calculatePKCECodeChallenge(
       attempt.codeVerifier,
     );
 
+    stage = "build_authorization_url";
     const authorizationUrl = client.buildAuthorizationUrl(config, {
       redirect_uri: getGoogleRedirectUri(),
       response_type: "code",
@@ -35,6 +40,7 @@ export async function GET() {
       code_challenge_method: "S256",
     });
 
+    stage = "set_login_cookie";
     const response = NextResponse.redirect(authorizationUrl);
 
     response.headers.set("Cache-Control", "no-store");
@@ -45,8 +51,8 @@ export async function GET() {
 });
 
     return response;
-  } catch {
-    console.error("Could not start Google login");
+  } catch (error) {
+    logAuthError("Could not start Google login", stage, error);
 
     let response: NextResponse;
 
@@ -54,7 +60,8 @@ export async function GET() {
       response = NextResponse.redirect(
         appUrl("/sign-in?error=oauth"),
       );
-    } catch {
+    } catch (error) {
+      logAuthError("Could not redirect after Google login failure", "failure_redirect", error);
       response = NextResponse.json(
         { error: "Authentication configuration error" },
         { status: 500 },

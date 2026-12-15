@@ -4,3 +4,6 @@
 /postgres/certs/
 /postgres/ca/
 /postgres/public/
+.env.local
+node_modules
+*.log

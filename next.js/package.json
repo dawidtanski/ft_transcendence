@@ -10,17 +10,23 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
-    "db:seed": "node src/db/seed.mjs"
+    "db:seed": "node src/db/seed.mjs",
+    "auth:create-local-user": "node --conditions=react-server --import tsx scripts/create-local-user.ts"
   },
   "dependencies": {
+    "argon2": "0.45.2",
     "drizzle-orm": "^0.45.4",
     "next": "16.4.1",
+    "openid-client": "^6.9.0",
     "pg": "^8.23.1",
+    "phaser": "^4.2.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@next/env": "16.4.5",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
@@ -30,6 +36,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.4.2",
     "tailwindcss": "^4",
+    "tsx": "4.23.15",
     "typescript": "^5"
   }
 }

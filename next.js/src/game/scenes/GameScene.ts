@@ -18,6 +18,11 @@ export default class GameScene extends Phaser.Scene {
     private invaderDir = 1;
     private invaderSpeed = INVADER_START_SPEED;
     private score = 0;
+    private scoreText!: Phaser.GameObjects.Text;
+    private lives = 3;
+    private livesText!: Phaser.GameObjects.Text;
+    private enemyBullets!: Phaser.Physics.Arcade.Group;
+    private isGameOver = false;
 
   constructor() {
     super("game");
@@ -26,13 +31,18 @@ export default class GameScene extends Phaser.Scene {
     preload() {
         this.load.setPath("/assets");
         this.load.image("sky", "sky.png");
-        this.load.image("ground", "platform.png");
         this.load.spritesheet("invader", "invader.png", { frameWidth: 48, frameHeight: 44 } );
         this.load.image("bomb", "bomb.png");
         this.load.spritesheet("player", "player.png", { frameWidth: 48, frameHeight: 44 });
+        this.load.image("bullet", "bullet.png");
     }
 
     create() {
+        this.isGameOver = false;
+        this.score = 0;
+        this.lives = 3;
+        this.nextShotAt = 0;
+
         this.add.image(400, 300, "sky");
 
         this.bullets = this.physics.add.group({
@@ -90,9 +100,25 @@ export default class GameScene extends Phaser.Scene {
             invader.destroy();                // remove the invader from the game
 
             this.score += invader.points;
+            this.scoreText.setText(`Score: ${this.score}`);
             this.invaderSpeed *= INVADER_SPEEDUP;
         }
         );
+
+        this.scoreText = this.add.text(8, 8, "Score: 0", { fontSize: "16px", color: "#ffffff" });
+        // this.livesText = this.add.text(8, 24, `Lives: ${this.lives}`, { fontSize: "16px", color: "#ffffff" });
+        this.livesText = this.add.text(800 - 8, 8, "♥ ♥ ♥", { fontSize: "25px", color: "#ff4466" }).setOrigin(1, 0);
+
+        this.enemyBullets = this.physics.add.group({
+            classType: Bullet,
+            maxSize: 10,
+            runChildUpdate: true,
+        });
+        this.physics.add.overlap(this.player, this.enemyBullets, (_player, bulletObj) => {
+            (bulletObj as Bullet).disableBody(true, true);
+            this.loseLife();
+        });
+        this.scheduleInvaderShot();
     }
 
     update() { 
@@ -136,4 +162,31 @@ export default class GameScene extends Phaser.Scene {
         // TODO: switch to the game over scene
         }
     }
+
+    private invaderShoot() {
+        if (this.isGameOver) return;
+        const alive = this.invaders.getChildren() as Invader[];
+        if (alive.length === 0) return;
+
+        const shooter = Phaser.Utils.Array.GetRandom(alive);
+        const bullet = this.enemyBullets.get(shooter.x, shooter.y + 10) as Bullet | null;
+        if (bullet) bullet.fire(shooter.x, shooter.y + 10, 200);   // positive = downward
+    }
+    private scheduleInvaderShot() {
+        const delay = Phaser.Math.Between(600, 1800);   // ms, random each time
+        this.time.delayedCall(delay, () => {
+            this.invaderShoot();
+            this.scheduleInvaderShot();                   // schedule the next one
+        });
+    }
+    private loseLife() {
+        this.lives--;
+        if (this.lives <= 0) {
+            this.isGameOver = true;
+            this.scene.start("game-over", { score: this.score });
+        } else {
+            this.livesText.setText("♥ ".repeat(this.lives).trim());
+        } 
+    }
+
 }

@@ -1,5 +1,4 @@
 "use client";
-import GameScene from "@/game/scenes/GameScene";
 import { useEffect, useRef } from "react";
 
 export default function Game() {
@@ -13,6 +12,7 @@ export default function Game() {
       // Imported here, so they only load in the browser
       const Phaser = (await import("phaser")).default;
       const GameScene = (await import("@/game/scenes/GameScene")).default;
+      const GameOverScene = (await import("@/game/scenes/GameOverScene")).default;
 
       if (cancelled || !ref.current) return;
 	
@@ -22,7 +22,7 @@ export default function Game() {
         parent: ref.current,
         width: 800,
         height: 600,
-        scene: GameScene,
+        scene: [GameScene, GameOverScene],
         physics: {
           default: "arcade",
           // arcade: { gravity: { x: 0, y: 300 }, debug: false },
@@ -32,6 +32,7 @@ export default function Game() {
           autoCenter: Phaser.Scale.CENTER_BOTH,
         },
       });
+      
     })();
 
     return () => {

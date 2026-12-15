@@ -43,6 +43,13 @@
       "when": 1795101954909,
       "tag": "0005_add_shared_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797365086117,
+      "tag": "0006_retire_legacy_sessions",
+      "breakpoints": true
     }
   ]
 }

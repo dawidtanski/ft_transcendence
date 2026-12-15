@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { readJsonResponse } from "@/lib/http/response";
 import { useRouter } from "next/navigation";
 import {
 	useEffect,
@@ -131,18 +132,10 @@ export default function AvatarUpload({ avatarURL, nickname }: AvatarUploadProps)
 				return;
 			}
 
-			const data = await response.json();
-
-			if (!response.ok)
-			{
-				setFeedback({
-					kind: "error",
-					message: typeof data.error === "string"
-						? data.error
-						: "Could not save your photo. Please try again.",
-				});
-				return;
-			}
+			const data = await readJsonResponse<{ user?: { avatarURL?: unknown } }>(
+				response,
+				"Could not save your photo. Please try again.",
+			);
 
 			const uploadedURL = data.user?.avatarURL;
 

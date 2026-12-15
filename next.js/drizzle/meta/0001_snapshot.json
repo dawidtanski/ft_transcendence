@@ -60,7 +60,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": true,
-          "default": "('https://api.dicebear.com/10.x/lorelei/svg?seed=' || username)"
+          "default": "('https://api.dicebear.com/10.x/lorelei/svg?seed=' || 1)"
         },
         "password_hash": {
           "name": "password_hash",

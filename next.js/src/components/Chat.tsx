@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ChatWindow from "@/components/ChatWindow";
 import UserSearch, { type SearchUser } from "@/components/UserSearch";
+import { readJsonResponse } from "@/lib/http/response";
 
 export default function Chat() {
 	const [isOpen, setIsOpen] = useState(false);
@@ -30,15 +31,16 @@ export default function Chat() {
 				body: JSON.stringify({ otherUserId: recipient.id }),
 			});
 
-			const data = await response.json();
+			const data = await readJsonResponse<{ chat?: { id?: unknown } }>(response, "Could not open the chat.");
+			const chatId = data.chat?.id;
 
-			if (!response.ok)
+			if (typeof chatId !== "number" || !Number.isSafeInteger(chatId) || chatId <= 0)
 			{
-				throw new Error(data.error ?? "Could not open the chat.");
+				throw new Error("Could not open the chat.");
 			}
 
 			setActiveChat({
-				id: data.chat.id,
+				id: chatId,
 				recipient,
 			});
 		} catch (error) {

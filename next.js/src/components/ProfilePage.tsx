@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import AvatarUpload from "@/components/AvatarUpload";
 import LogoutButton from "@/components/auth/LogoutButton";
+import { readJsonResponse } from "@/lib/http/response";
 
 type ProfileUser = {
 	id: number;
@@ -31,20 +32,19 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
 			});
 			if (response.status === 401)
 			{
-				window.location.assign("/sign-in");
+				router.replace("/sign-in");
 				return;
 			}
-			const data = await response.json();
-			if (!response.ok)
+			const data = await readJsonResponse<{ user?: { nickname?: unknown } }>(response, "Could not save changes.");
+			if (typeof data.user?.nickname !== "string")
 			{
-				setMessage(data.error ?? "Could not save changes.");
-				return;
+				throw new Error("Could not confirm your profile changes.");
 			}
 			setNickname(data.user.nickname);
 			setMessage("Nickname saved.");
 			router.refresh();
-		} catch {
-			setMessage("Connection error. Please try again.");
+		} catch (error) {
+			setMessage(error instanceof Error ? error.message : "Connection error. Please try again.");
 		} finally {
 			setBusy(false);
 		}
@@ -112,7 +112,7 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
 								onChange={(event) => setNickname(event.target.value)}
 								required
 								minLength={3}
-								maxLength={50}
+								maxLength={30}
 								aria-describedby="nickname-help"
 								disabled={busy}
 								className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-base outline-none focus-visible:border-purple-500 focus-visible:ring-2 focus-visible:ring-purple-500/30 disabled:opacity-60 dark:border-gray-600 dark:bg-gray-800"

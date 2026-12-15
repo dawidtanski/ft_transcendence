@@ -1,15 +1,5 @@
-import { getCurrentUser } from "@/lib/auth/session";
-import { authErrorResponse, jsonResponse } from "@/lib/auth/http";
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-	try {
-		const user = await getCurrentUser();
-		if (!user) return jsonResponse({ error: "Not authenticated." }, 401);
-		return jsonResponse({ user });
-	} catch (error) {
-		return authErrorResponse(error);
-	}
-}
+// Keep the existing URL as an alias of the canonical authentication endpoint.
+export { GET } from "@/app/api/auth/me/route";

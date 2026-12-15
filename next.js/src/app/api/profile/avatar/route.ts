@@ -3,15 +3,16 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
-import { MAX_AVATAR_PIXELS } from "@/config/avatar";
+import { MAX_AVATAR_PIXELS, MAX_AVATAR_REQUEST_BYTES } from "@/config/avatar";
 import { usersTable } from "@/db/schema";
 import { db } from "@/lib/db";
 import {
 	AVATAR_DIRECTORY,
 	MAX_AVATAR_BYTES,
+	removeLocalAvatar,
 } from "@/lib/avatar-storage";
 import { getAuthConfig } from "@/lib/auth/config";
-import { AuthHttpError, jsonResponse } from "@/lib/auth/http";
+import { AuthHttpError, jsonResponse, readLimitedBody } from "@/lib/auth/http";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -50,9 +51,15 @@ export async function POST(request: Request) {
 		}
 
 		let form: FormData;
+		// Check Content-Length first and bound streamed bodies that omit or understate it.
+		const body = await readLimitedBody(request, MAX_AVATAR_REQUEST_BYTES);
 
 		try {
-			form = await request.formData();
+			form = await new Request(request.url, {
+				method: "POST",
+				headers: request.headers,
+				body: new Uint8Array(body),
+			}).formData();
 		} catch {
 			throw new AuthHttpError(400, "Invalid upload.");
 		}
@@ -132,19 +139,43 @@ export async function POST(request: Request) {
 		savedPath = filepath;
 
 		// Store only the URL in the database; the image stays in the persistent volume.
-		const [updated] = await db
-			.update(usersTable)
-			.set({ avatarURL: `/api/avatars/${filename}` })
-			.where(eq(usersTable.id, user.id))
-			.returning({ avatarURL: usersTable.avatarURL });
+		const { updated, previousAvatarURL } = await db.transaction(async (tx) => {
+			// Lock the current value so concurrent uploads clean up the correct predecessor.
+			const [previous] = await tx
+				.select({ avatarURL: usersTable.avatarURL })
+				.from(usersTable)
+				.where(eq(usersTable.id, user.id))
+				.limit(1)
+				.for("update");
 
-		if (!updated)
-		{
-			throw new AuthHttpError(401, "Account no longer exists.");
-		}
+			if (!previous)
+			{
+				throw new AuthHttpError(401, "Account no longer exists.");
+			}
+
+			const [updated] = await tx
+				.update(usersTable)
+				.set({ avatarURL: `/api/avatars/${filename}` })
+				.where(eq(usersTable.id, user.id))
+				.returning({ avatarURL: usersTable.avatarURL });
+
+			if (!updated)
+			{
+				throw new AuthHttpError(401, "Account no longer exists.");
+			}
+
+			return { updated, previousAvatarURL: previous.avatarURL };
+		});
 
 		// Keep the file once the database update succeeds, even if the client disconnects.
 		savedPath = null;
+
+		try {
+			await removeLocalAvatar(previousAvatarURL, updated.avatarURL);
+		} catch {
+			// The new URL is committed; cleanup failures must not invalidate a saved upload.
+			console.warn("Previous avatar cleanup failed.");
+		}
 
 		return jsonResponse({ user: updated });
 	} catch (error) {

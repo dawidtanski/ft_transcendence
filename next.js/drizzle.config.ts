@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 export default defineConfig({
   dialect: "postgresql",
-//   schema: "./src/db/schema.ts",
+  casing:"snake_case",
   schema: [
   "./src/db/schema.ts",
   ],

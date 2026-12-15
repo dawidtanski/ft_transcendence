@@ -3,7 +3,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { messagesTable } from "@/db/schema";
 import { findChatForUser } from "@/db/queries/chats";
-import { CHAT_EVENTS_CHANNEL, CHAT_HISTORY_LIMIT } from "@/config/chat";
+import { CHAT_EVENTS_CHANNEL, CHAT_HISTORY_LIMIT, MAX_MESSAGE_LENGTH } from "@/config/chat";
 import { and, desc, eq, sql } from "drizzle-orm";
 
 export async function createMessage(
@@ -22,6 +22,11 @@ export async function createMessage(
 	if (typeof body !== "string")
 	{
 		throw new Error("Message must be a string.");
+	}
+
+	if (body.length > MAX_MESSAGE_LENGTH)
+	{
+		throw new Error(`Message must not exceed ${MAX_MESSAGE_LENGTH} characters.`);
 	}
 
 	const text = body.trim();

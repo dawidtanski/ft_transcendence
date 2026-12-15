@@ -1,78 +1,78 @@
 import { sql } from "drizzle-orm";
 import { check,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  unique,
-  uniqueIndex,
-  varchar, } from "drizzle-orm/pg-core";
+	index,
+	integer,
+	pgTable,
+	text,
+	timestamp,
+	unique,
+	uniqueIndex,
+	varchar, } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable(
-  "users",
-  {
-    id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    nickname: varchar({ length: 50 }).notNull().unique(),
-    name: varchar({ length: 50 }),
-    surName: varchar("surName", { length: 50 }),
-    email: varchar({ length: 255 }).notNull().unique(),
-    age: integer(),
-    avatarURL: varchar("avatar_url")
-      .notNull()
-      .default("https://api.dicebear.com/10.x/lorelei/svg?seed=default"),
-    password_hash: varchar({ length: 255 }),
-    points: integer().notNull().default(0),
-  },
-  (table) => [
-    uniqueIndex("users_email_normalized_unique").on(
-      sql`lower(btrim(${table.email}))`,
-    ),
-    check("email_check", sql`${table.email} LIKE '%@%'`),
-    check("age_check", sql`${table.age} >= 12 AND ${table.age} <= 150`),
-  ],
+	"users",
+	{
+		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		nickname: varchar({ length: 50 }).notNull().unique(),
+		name: varchar({ length: 50 }),
+		surName: varchar("surName", { length: 50 }),
+		email: varchar({ length: 255 }).notNull().unique(),
+		age: integer(),
+		avatarURL: varchar("avatar_url")
+			.notNull()
+			.default("https://api.dicebear.com/10.x/lorelei/svg?seed=default"),
+		password_hash: varchar({ length: 255 }),
+		points: integer().notNull().default(0),
+	},
+	(table) => [
+		uniqueIndex("users_email_normalized_unique").on(
+			sql`lower(btrim(${table.email}))`,
+		),
+		check("email_check", sql`${table.email} LIKE '%@%'`),
+		check("age_check", sql`${table.age} >= 12 AND ${table.age} <= 150`),
+	],
 );
 
 export const chatsTable = pgTable("chats",
-  {
-    id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    firstUserId: integer().notNull().references(() => usersTable.id),
-    secondUserId: integer().notNull().references(() => usersTable.id),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    unique("chats_users_unique").on(
-      table.firstUserId,
-      table.secondUserId,
-    ),
-    check(
-      "chats_users_order",
-      sql`${table.firstUserId} < ${table.secondUserId}`,
-    ),
-  ],
+	{
+		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		firstUserId: integer("first_user_id").notNull().references(() => usersTable.id),
+		secondUserId: integer("second_user_id").notNull().references(() => usersTable.id),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [
+		unique("chats_users_unique").on(
+			table.firstUserId,
+			table.secondUserId,
+		),
+		check(
+			"chats_users_order",
+			sql`${table.firstUserId} < ${table.secondUserId}`,
+		),
+	],
 );
 
 export const messagesTable = pgTable(
-  "messages",
-  {
-    id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    chatId: integer().notNull().references(() => chatsTable.id),
-    senderId: integer().notNull().references(() => usersTable.id),
-    body: text().notNull(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    index("messages_chat_history_idx").on(
-      table.chatId,
-      table.createdAt,
-      table.id,
-    ),
+	"messages",
+	{
+		id: integer().primaryKey().generatedAlwaysAsIdentity(),
+		chatId: integer("chat_id").notNull().references(() => chatsTable.id),
+		senderId: integer("sender_id").notNull().references(() => usersTable.id),
+		body: text().notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [
+		index("messages_chat_history_idx").on(
+			table.chatId,
+			table.createdAt,
+			table.id,
+		),
 
-    check(
-      "messages_body_not_empty",
-      sql`length(btrim(${table.body})) > 0`,
-    ),
-  ],
+		check(
+			"messages_body_not_empty",
+			sql`length(btrim(${table.body})) > 0`,
+		),
+	],
 );
 
 export const oauthAccountsTable = pgTable("oauth_accounts",{

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import type { SearchUser } from "@/components/UserSearch";
 import { isChatMessage, mergeChatMessages, type ChatMessage } from "@/lib/chat/message";
+import { MAX_MESSAGE_LENGTH } from "@/config/chat";
+import { readJsonResponse } from "@/lib/http/response";
 
 type ChatWindowProps = {
 	chatId: number;
@@ -59,12 +61,12 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 					return false;
 				}
 
-				const data = await response.json();
+				const data = await readJsonResponse<{ messages?: unknown }>(response, "Could not load messages.");
+				const history = data.messages;
 
 				if (
-					!response.ok ||
-					!Array.isArray(data.messages) ||
-					!data.messages.every((message: unknown) =>
+					!Array.isArray(history) ||
+					!history.every((message: unknown): message is ChatMessage =>
 						isChatMessage(message) && message.chatId === chatId,
 					)
 				) {
@@ -74,7 +76,7 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 				if (!stopped)
 				{
 					// Merge with events received while the history request was in flight.
-					setMessages((current) => mergeChatMessages(current, data.messages));
+					setMessages((current) => mergeChatMessages(current, history));
 					setHistoryError("");
 				}
 			} catch (error) {
@@ -199,6 +201,12 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 			return;
 		}
 
+		if (draft.length > MAX_MESSAGE_LENGTH)
+		{
+			setSendError(`Message must not exceed ${MAX_MESSAGE_LENGTH} characters.`);
+			return;
+		}
+
 		const controller = new AbortController();
 		sendController.current = controller;
 		setSending(true);
@@ -211,25 +219,21 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 				body: JSON.stringify({ body }),
 				signal: controller.signal,
 			});
-			const data = await response.json();
-
 			if (response.status === 401 || response.status === 404)
 			{
 				setUnavailable(true);
 			}
 
-			if (!response.ok)
-			{
-				throw new Error(typeof data.error === "string" ? data.error : "Could not send the message.");
-			}
+			const data = await readJsonResponse<{ message?: unknown }>(response, "Could not send the message.");
+			const message = data.message;
 
-			if (!isChatMessage(data.message) || data.message.chatId !== chatId)
+			if (!isChatMessage(message) || message.chatId !== chatId)
 			{
 				throw new Error("Could not confirm message delivery. Check the conversation before retrying.");
 			}
 
 			scrollToBottom.current = true;
-			setMessages((current) => mergeChatMessages(current, [data.message]));
+			setMessages((current) => mergeChatMessages(current, [message]));
 			setDraft("");
 		} catch (error) {
 			if (!controller.signal.aborted)
@@ -322,6 +326,8 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 						aria-label="Write a message"
 						placeholder="Write a message…"
 						rows={2}
+						maxLength={MAX_MESSAGE_LENGTH}
+						aria-describedby="message-length"
 						value={draft}
 						onChange={(event) => setDraft(event.target.value)}
 						disabled={sending || unavailable}
@@ -345,6 +351,9 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 						</svg>
 					</button>
 				</div>
+				<p id="message-length" className="mt-2 text-right text-xs text-gray-400">
+					{draft.length}/{MAX_MESSAGE_LENGTH}
+				</p>
 			</form>
 		</section>
 	);

@@ -132,13 +132,6 @@ volumes:
     name: pgadmin-data
   avatars-data:
 
-networks:
-  app-network:
-    name: app-network
-  db-network:
-    name: db-network
-    internal: true
-
   colyseus:
     build: ./multiplayer-server
     init: true
@@ -150,3 +143,12 @@ networks:
     networks:
       - app-network
     ## in the future colyseus may need to be also in db network
+
+networks:
+  app-network:
+    name: app-network
+  db-network:
+    name: db-network
+    internal: true
+
+

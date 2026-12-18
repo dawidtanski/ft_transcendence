@@ -1,6 +1,8 @@
 "use client"
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import GameLobby from "@/components/GameLobby";
+import { unavailableLobbyClient } from "@/game/lobby-client";
 
 const Game = dynamic(() => import("@/components/Game"), { ssr: false });
 
@@ -36,17 +38,7 @@ export default function GamePage() {
 							</div>
 						</div>
 					) : mode === "multiplayer" ? (
-						<div className="flex flex-col items-center gap-4 p-6 text-center">
-							<h2 className="text-3xl font-bold">Multiplayer</h2>
-							<p className="text-gray-300">Multiplayer lobbies are not available yet.</p>
-							<button
-								type="button"
-								onClick={() => setMode(null)}
-								className="rounded bg-purple-600 px-5 py-2 font-semibold hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
-							>
-								Back to modes
-							</button>
-						</div>
+						<GameLobby client={unavailableLobbyClient} onBack={() => setMode(null)} />
 					) : (
 						<div className="flex flex-col items-center gap-6 p-6 text-center">
 							<div>

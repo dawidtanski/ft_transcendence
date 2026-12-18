@@ -127,11 +127,6 @@ services:
     volumes:
       - pgadmin-data:/var/lib/pgadmin
 
-volumes:
-  pgadmin-data:
-    name: pgadmin-data
-  avatars-data:
-
   colyseus:
     build: ./multiplayer-server
     init: true
@@ -143,6 +138,12 @@ volumes:
     networks:
       - app-network
     ## in the future colyseus may need to be also in db network
+    
+volumes:
+  pgadmin-data:
+    name: pgadmin-data
+  avatars-data:
+
 
 networks:
   app-network:

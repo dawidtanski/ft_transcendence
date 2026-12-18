@@ -1,9 +1,14 @@
 "use client"
 import dynamic from "next/dynamic";
+import { useState } from "react";
 
 const Game = dynamic(() => import("@/components/Game"), { ssr: false });
 
+type GameMode = "solo" | "multiplayer";
+
 export default function GamePage() {
+  const [mode, setMode] = useState<GameMode | null>(null);
+
   return (
 		<>
 
@@ -15,8 +20,57 @@ export default function GamePage() {
 			{/* CENTRE - THE GAME ITSELF */}
 			<main className="min-h-0 lg:col-span-3 flex flex-col items-center justify-center p-6 bg-gray-950">
 				<div className="w-full h-full lg:h-auto lg:aspect-video bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
-					<Game />
-				{/* <span className="text-purple-400 font-mono">[ Game window ]</span> */}
+					{mode === "solo" ? (
+						<div className="flex h-full w-full flex-col">
+							<div className="flex justify-end p-3">
+								<button
+									type="button"
+									onClick={() => setMode(null)}
+									className="rounded border border-gray-600 px-3 py-1 text-sm text-gray-200 hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400"
+								>
+									Back to modes
+								</button>
+							</div>
+							<div className="min-h-0 flex-1">
+								<Game />
+							</div>
+						</div>
+					) : mode === "multiplayer" ? (
+						<div className="flex flex-col items-center gap-4 p-6 text-center">
+							<h2 className="text-3xl font-bold">Multiplayer</h2>
+							<p className="text-gray-300">Multiplayer lobbies are not available yet.</p>
+							<button
+								type="button"
+								onClick={() => setMode(null)}
+								className="rounded bg-purple-600 px-5 py-2 font-semibold hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+							>
+								Back to modes
+							</button>
+						</div>
+					) : (
+						<div className="flex flex-col items-center gap-6 p-6 text-center">
+							<div>
+								<h2 className="text-3xl font-bold">Choose a game mode</h2>
+								<p className="mt-2 text-gray-300">How would you like to play?</p>
+							</div>
+							<div className="flex flex-wrap justify-center gap-4">
+								<button
+									type="button"
+									onClick={() => setMode("solo")}
+									className="min-w-40 rounded bg-purple-600 px-6 py-3 font-semibold hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+								>
+									Solo
+								</button>
+								<button
+									type="button"
+									onClick={() => setMode("multiplayer")}
+									className="min-w-40 rounded border border-purple-400 px-6 py-3 font-semibold hover:bg-purple-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+								>
+									Multiplayer
+								</button>
+							</div>
+						</div>
+					)}
 				</div>
 				<h1 className="hidden lg:block text-2xl font-bold mt-4">Game name</h1>
 			</main>

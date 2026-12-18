@@ -69,7 +69,7 @@ export default function GamePage() {
 					) : mode === "multiplayer" ? (
 						<GameLobby
 							client={unavailableLobbyClient}
-							onSessionReady={setRoomSession}
+							onMatchReady={setRoomSession}
 							onBack={returnToModes}
 						/>
 					) : (

@@ -1,29 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LobbyClient, LobbySession } from "@/game/lobby-client";
+import LobbyStatus, { useLobbySnapshot } from "@/components/LobbyStatus";
 
 interface GameLobbyProps {
 	client: LobbyClient;
-	onSessionReady: (session: LobbySession) => void;
+	onMatchReady: (session: LobbySession) => void;
 	onBack: () => void;
 }
 
-export default function GameLobby({ client, onSessionReady, onBack }: GameLobbyProps) {
+export default function GameLobby({ client, onMatchReady, onBack }: GameLobbyProps) {
 	const [playerName, setPlayerName] = useState("");
 	const [roomCode, setRoomCode] = useState("");
 	const [session, setSession] = useState<LobbySession | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const snapshot = useLobbySnapshot(session);
+	const matchStarted = useRef(false);
+
+	useEffect(() => {
+		if (
+			session &&
+			snapshot.connectionStatus === "connected" &&
+			snapshot.phase === "ready" &&
+			!matchStarted.current
+		) {
+			matchStarted.current = true;
+			onMatchReady(session);
+		}
+	}, [onMatchReady, session, snapshot.connectionStatus, snapshot.phase]);
 
 	const connect = async (action: () => Promise<LobbySession>) => {
 		setError(null);
 		setIsLoading(true);
 
 		try {
-			const connectedSession = await action();
-			setSession(connectedSession);
-			onSessionReady(connectedSession);
+			setSession(await action());
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Could not connect to the lobby.");
 		} finally {
@@ -58,6 +71,7 @@ export default function GameLobby({ client, onSessionReady, onBack }: GameLobbyP
 					<h2 className="text-3xl font-bold">Waiting for opponent</h2>
 					<p className="mt-2 text-gray-300">Share this room code with your opponent.</p>
 				</div>
+				<LobbyStatus session={session} />
 				<p className="rounded border border-purple-400 bg-gray-900 px-6 py-3 font-mono text-2xl tracking-widest">
 					{session.roomCode}
 				</p>
@@ -89,6 +103,11 @@ export default function GameLobby({ client, onSessionReady, onBack }: GameLobbyP
 				</h2>
 				<p className="mt-2 text-gray-300">Choose a name, then create or join a room.</p>
 			</header>
+			{isLoading && (
+				<p role="status" className="text-center text-sm text-yellow-200">
+					Connection: Connecting
+				</p>
+			)}
 
 			<label className="flex flex-col gap-2 text-sm font-medium">
 				Player name
@@ -154,4 +173,3 @@ export default function GameLobby({ client, onSessionReady, onBack }: GameLobbyP
 		</section>
 	);
 }
-

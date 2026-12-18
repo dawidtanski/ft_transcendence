@@ -1,7 +1,13 @@
 "use client";
 import { useEffect, useRef } from "react";
+import type { GameMode, LobbySession } from "@/game/lobby-client";
 
-export default function Game() {
+interface GameProps {
+  mode: GameMode;
+  room: LobbySession | null;
+}
+
+export default function Game({ mode, room }: GameProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,6 +38,8 @@ export default function Game() {
           autoCenter: Phaser.Scale.CENTER_BOTH,
         },
       });
+      game.registry.set("mode", mode);
+      game.registry.set("room", room);
       
     })();
 
@@ -39,7 +47,7 @@ export default function Game() {
       cancelled = true;
       game?.destroy(true);
     };
-  }, []);
+  }, [mode, room]);
 
   return <div ref={ref} className="w-full h-full rounded-lg overflow-hidden" />;
 }

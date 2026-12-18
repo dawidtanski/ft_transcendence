@@ -2,43 +2,76 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import GameLobby from "@/components/GameLobby";
-import { unavailableLobbyClient } from "@/game/lobby-client";
+import { unavailableLobbyClient, type GameMode, type LobbySession } from "@/game/lobby-client";
 
 const Game = dynamic(() => import("@/components/Game"), { ssr: false });
 
-type GameMode = "solo" | "multiplayer";
-
 export default function GamePage() {
-  const [mode, setMode] = useState<GameMode | null>(null);
+	const [mode, setMode] = useState<GameMode | null>(null);
+	const [roomSession, setRoomSession] = useState<LobbySession | null>(null);
+	const [isLeavingGame, setIsLeavingGame] = useState(false);
+	const [leaveError, setLeaveError] = useState<string | null>(null);
 
-  return (
+	const returnToModes = () => {
+		setMode(null);
+		setRoomSession(null);
+		setLeaveError(null);
+	};
+
+	const leaveGame = async () => {
+		if (roomSession) {
+			setIsLeavingGame(true);
+			setLeaveError(null);
+			try {
+				await roomSession.leave();
+			} catch (cause) {
+				setLeaveError(cause instanceof Error ? cause.message : "Could not leave the room.");
+				setIsLeavingGame(false);
+				return;
+			}
+			setIsLeavingGame(false);
+		}
+
+		returnToModes();
+	};
+
+	return (
 		<>
 
 		<div className="grid grid-cols-1 flex-1 min-h-0 lg:grid-cols-5 lg:h-screen w-full text-white">
-			{/* LEFT COLUMN  - SIDEBAR WITH LEADERBOARDS*/}
+			{/* LEFT COLUMN	- SIDEBAR WITH LEADERBOARDS*/}
 				<aside className="hidden lg:block lg:col-span-1 bg-gray-800 p-4 border-r border-gray-700 overflow-y-auto">
 					<h2 className="text-xl font-bold mb-4">🔥 Highlights</h2>
 				</aside>
 			{/* CENTRE - THE GAME ITSELF */}
 			<main className="min-h-0 lg:col-span-3 flex flex-col items-center justify-center p-6 bg-gray-950">
 				<div className="w-full h-full lg:h-auto lg:aspect-video bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
-					{mode === "solo" ? (
+					{mode === "solo" || (mode === "multiplayer" && roomSession) ? (
 						<div className="flex h-full w-full flex-col">
 							<div className="flex justify-end p-3">
 								<button
 									type="button"
-									onClick={() => setMode(null)}
+									onClick={leaveGame}
+									disabled={isLeavingGame}
 									className="rounded border border-gray-600 px-3 py-1 text-sm text-gray-200 hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400"
 								>
-									Back to modes
+									{isLeavingGame ? "Leaving..." : "Leave game"}
 								</button>
 							</div>
 							<div className="min-h-0 flex-1">
-								<Game />
+								<Game
+									mode={mode}
+									room={mode === "multiplayer" ? roomSession : null}
+								/>
 							</div>
+							{leaveError && <p role="alert" className="px-3 pb-3 text-sm text-red-300">{leaveError}</p>}
 						</div>
 					) : mode === "multiplayer" ? (
-						<GameLobby client={unavailableLobbyClient} onBack={() => setMode(null)} />
+						<GameLobby
+							client={unavailableLobbyClient}
+							onSessionReady={setRoomSession}
+							onBack={returnToModes}
+						/>
 					) : (
 						<div className="flex flex-col items-center gap-6 p-6 text-center">
 							<div>
@@ -74,5 +107,5 @@ export default function GamePage() {
 			</aside>
 		</div>
 		</>
-  );
+	);
 }

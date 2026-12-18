@@ -1,3 +1,5 @@
+export type GameMode = "solo" | "multiplayer";
+
 export interface LobbySession {
 	roomCode: string;
 	leave(): Promise<void>;

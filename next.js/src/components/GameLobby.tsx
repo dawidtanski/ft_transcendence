@@ -5,10 +5,11 @@ import type { LobbyClient, LobbySession } from "@/game/lobby-client";
 
 interface GameLobbyProps {
 	client: LobbyClient;
+	onSessionReady: (session: LobbySession) => void;
 	onBack: () => void;
 }
 
-export default function GameLobby({ client, onBack }: GameLobbyProps) {
+export default function GameLobby({ client, onSessionReady, onBack }: GameLobbyProps) {
 	const [playerName, setPlayerName] = useState("");
 	const [roomCode, setRoomCode] = useState("");
 	const [session, setSession] = useState<LobbySession | null>(null);
@@ -20,7 +21,9 @@ export default function GameLobby({ client, onBack }: GameLobbyProps) {
 		setIsLoading(true);
 
 		try {
-			setSession(await action());
+			const connectedSession = await action();
+			setSession(connectedSession);
+			onSessionReady(connectedSession);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Could not connect to the lobby.");
 		} finally {
@@ -151,5 +154,4 @@ export default function GameLobby({ client, onBack }: GameLobbyProps) {
 		</section>
 	);
 }
-
 

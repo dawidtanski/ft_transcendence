@@ -9,10 +9,22 @@ export interface LobbyPlayer {
 
 export interface LobbySnapshot {
 	connectionStatus: ConnectionStatus;
-	phase: "waiting" | "ready";
+	phase: "waiting" | "ready" | "finished";
 	players: readonly LobbyPlayer[];
 	opponentStatus: OpponentStatus;
 	opponentReconnectDeadline: number | null;
+	matchResult: MatchResult | null;
+}
+
+export interface MatchScore {
+	playerId: string;
+	name: string;
+	score: number;
+}
+
+export interface MatchResult {
+	winnerId: string;
+	scores: readonly [MatchScore, MatchScore];
 }
 
 export interface LobbySession {

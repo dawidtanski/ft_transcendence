@@ -9,6 +9,7 @@ const EMPTY_SNAPSHOT: LobbySnapshot = {
 	players: [],
 	opponentStatus: "absent",
 	opponentReconnectDeadline: null,
+	matchResult: null,
 };
 
 export function useLobbySnapshot(session: LobbySession | null) {

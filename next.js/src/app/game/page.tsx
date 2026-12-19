@@ -2,6 +2,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import GameLobby from "@/components/GameLobby";
+import MultiplayerResult from "@/components/MultiplayerResult";
+import { useLobbySnapshot } from "@/components/LobbyStatus";
 import {
 	LobbyReconnectError,
 	unavailableLobbyClient,
@@ -19,6 +21,7 @@ const Game = dynamic(() => import("@/components/Game"), { ssr: false });
 export default function GamePage() {
 	const [mode, setMode] = useState<GameMode | null>(null);
 	const [roomSession, setRoomSession] = useState<LobbySession | null>(null);
+	const roomSnapshot = useLobbySnapshot(roomSession);
 	const [isLeavingGame, setIsLeavingGame] = useState(false);
 	const [leaveError, setLeaveError] = useState<string | null>(null);
 	const [reconnectToken, setReconnectToken] = useState<string | null>(null);
@@ -96,6 +99,7 @@ export default function GamePage() {
 	const returnToModes = () => {
 		setMode(null);
 		setRoomSession(null);
+		setRecoveredSession(null);
 		setLeaveError(null);
 	};
 
@@ -117,6 +121,35 @@ export default function GamePage() {
 		returnToModes();
 	};
 
+	const playAgain = async () => {
+		if (!roomSession) {
+			return;
+		}
+
+		setIsLeavingGame(true);
+		setLeaveError(null);
+		try {
+			await roomSession.leave();
+		} catch (cause) {
+			setLeaveError(cause instanceof Error ? cause.message : "Could not leave the finished room.");
+			setIsLeavingGame(false);
+			return;
+		}
+
+		try {
+			clearLobbyReconnectionToken();
+		} catch (cause) {
+			setLeaveError(
+				cause instanceof Error
+					? `Returned to the lobby, but could not clear the reconnect token: ${cause.message}`
+					: "Returned to the lobby, but could not clear the reconnect token.",
+			);
+		}
+		setRoomSession(null);
+		setRecoveredSession(null);
+		setIsLeavingGame(false);
+	};
+
 	return (
 		<>
 
@@ -128,7 +161,15 @@ export default function GamePage() {
 			{/* CENTRE - THE GAME ITSELF */}
 			<main className="min-h-0 lg:col-span-3 flex flex-col items-center justify-center p-6 bg-gray-950">
 				<div className="w-full h-full lg:h-auto lg:aspect-video bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
-					{mode === "solo" || (mode === "multiplayer" && roomSession) ? (
+					{mode === "multiplayer" && roomSession && roomSnapshot.phase === "finished" && roomSnapshot.matchResult ? (
+						<MultiplayerResult
+							session={roomSession}
+							result={roomSnapshot.matchResult}
+							isLeaving={isLeavingGame}
+							error={leaveError}
+							onPlayAgain={playAgain}
+						/>
+					) : mode === "solo" || (mode === "multiplayer" && roomSession) ? (
 						<div className="flex h-full w-full flex-col">
 							<div className="flex justify-end p-3">
 								<button
@@ -194,7 +235,7 @@ export default function GamePage() {
 						<GameLobby
 							client={unavailableLobbyClient}
 							initialSession={recoveredSession}
-							initialError={reconnectError}
+							initialError={leaveError ?? reconnectError}
 							onMatchReady={setRoomSession}
 							onBack={returnToModes}
 						/>

@@ -1,8 +1,18 @@
 "use client"
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import GameLobby from "@/components/GameLobby";
-import { unavailableLobbyClient, type GameMode, type LobbySession } from "@/game/lobby-client";
+import {
+	LobbyReconnectError,
+	unavailableLobbyClient,
+	type GameMode,
+	type LobbySession,
+} from "@/game/lobby-client";
+import {
+	clearLobbyReconnectionToken,
+	readLobbyReconnectionToken,
+	saveLobbyReconnectionToken,
+} from "@/game/lobby-reconnect-storage";
 
 const Game = dynamic(() => import("@/components/Game"), { ssr: false });
 
@@ -11,6 +21,77 @@ export default function GamePage() {
 	const [roomSession, setRoomSession] = useState<LobbySession | null>(null);
 	const [isLeavingGame, setIsLeavingGame] = useState(false);
 	const [leaveError, setLeaveError] = useState<string | null>(null);
+	const [reconnectToken, setReconnectToken] = useState<string | null>(null);
+	const [recoveredSession, setRecoveredSession] = useState<LobbySession | null>(null);
+	const [showReconnectPanel, setShowReconnectPanel] = useState(false);
+	const [isRecovering, setIsRecovering] = useState(false);
+	const [reconnectError, setReconnectError] = useState<string | null>(null);
+	const recoveryChecked = useRef(false);
+
+	const attemptReconnect = useCallback(async (token: string) => {
+		setIsRecovering(true);
+		setReconnectError(null);
+
+		try {
+			const session = await unavailableLobbyClient.reconnect(token);
+			setRecoveredSession(session);
+			setMode("multiplayer");
+			setShowReconnectPanel(false);
+			try {
+				// Replacing the token rotates the one used for this recovery.
+				saveLobbyReconnectionToken(session.reconnectionToken);
+			} catch (cause) {
+				setReconnectError(
+					cause instanceof Error
+						? `Reconnected, but reload recovery could not be saved: ${cause.message}`
+						: "Reconnected, but reload recovery could not be saved.",
+				);
+			}
+		} catch (cause) {
+			let message = cause instanceof Error ? cause.message : "Could not reconnect to the room.";
+			if (cause instanceof LobbyReconnectError && cause.reason === "expired") {
+				try {
+					clearLobbyReconnectionToken();
+					setReconnectToken(null);
+				} catch (storageError) {
+					message = storageError instanceof Error
+						? `${message} The expired token could not be cleared: ${storageError.message}`
+						: `${message} The expired token could not be cleared.`;
+				}
+			}
+			setReconnectError(message);
+		} finally {
+			setIsRecovering(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (recoveryChecked.current) {
+			return;
+		}
+		recoveryChecked.current = true;
+
+		window.queueMicrotask(() => {
+			let token: string | null;
+			try {
+				token = readLobbyReconnectionToken();
+			} catch (cause) {
+				setShowReconnectPanel(true);
+				setReconnectError(
+					cause instanceof Error
+						? `Could not read the saved reconnect token: ${cause.message}`
+						: "Could not read the saved reconnect token.",
+				);
+				return;
+			}
+
+			if (token) {
+				setReconnectToken(token);
+				setShowReconnectPanel(true);
+				void attemptReconnect(token);
+			}
+		});
+	}, [attemptReconnect]);
 
 	const returnToModes = () => {
 		setMode(null);
@@ -24,6 +105,7 @@ export default function GamePage() {
 			setLeaveError(null);
 			try {
 				await roomSession.leave();
+				clearLobbyReconnectionToken();
 			} catch (cause) {
 				setLeaveError(cause instanceof Error ? cause.message : "Could not leave the room.");
 				setIsLeavingGame(false);
@@ -66,9 +148,53 @@ export default function GamePage() {
 							</div>
 							{leaveError && <p role="alert" className="px-3 pb-3 text-sm text-red-300">{leaveError}</p>}
 						</div>
+					) : showReconnectPanel && !recoveredSession ? (
+						<section className="flex flex-col items-center gap-4 p-6 text-center" aria-live="polite">
+							<h2 className="text-3xl font-bold">
+								{isRecovering ? "Reconnecting to your room" : "Room reconnection"}
+							</h2>
+							<p className="text-gray-300">
+								{isRecovering
+									? "Connecting with your saved reconnection token..."
+									: reconnectError ?? "A saved room can be recovered in this tab."}
+							</p>
+							{reconnectError && <p role="alert" className="text-sm text-red-300">{reconnectError}</p>}
+							{reconnectToken && !isRecovering && (
+								<button
+									type="button"
+									onClick={() => void attemptReconnect(reconnectToken)}
+									className="rounded bg-purple-600 px-5 py-2 font-semibold hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300"
+								>
+									Retry reconnect
+								</button>
+							)}
+							<button
+								type="button"
+								disabled={isRecovering}
+								onClick={() => {
+									try {
+										clearLobbyReconnectionToken();
+										setReconnectToken(null);
+										setShowReconnectPanel(false);
+										setReconnectError(null);
+									} catch (cause) {
+										setReconnectError(
+											cause instanceof Error
+												? `Could not clear the saved reconnect token: ${cause.message}`
+												: "Could not clear the saved reconnect token.",
+										);
+									}
+								}}
+								className="rounded border border-gray-600 px-5 py-2 text-gray-200 hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400 disabled:cursor-not-allowed disabled:opacity-60"
+							>
+								Discard saved room
+							</button>
+						</section>
 					) : mode === "multiplayer" ? (
 						<GameLobby
 							client={unavailableLobbyClient}
+							initialSession={recoveredSession}
+							initialError={reconnectError}
 							onMatchReady={setRoomSession}
 							onBack={returnToModes}
 						/>

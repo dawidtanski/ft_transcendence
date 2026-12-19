@@ -3,19 +3,31 @@
 import { useEffect, useRef, useState } from "react";
 import type { LobbyClient, LobbySession } from "@/game/lobby-client";
 import LobbyStatus, { useLobbySnapshot } from "@/components/LobbyStatus";
+import {
+	clearLobbyReconnectionToken,
+	saveLobbyReconnectionToken,
+} from "@/game/lobby-reconnect-storage";
 
 interface GameLobbyProps {
 	client: LobbyClient;
+	initialSession?: LobbySession | null;
+	initialError?: string | null;
 	onMatchReady: (session: LobbySession) => void;
 	onBack: () => void;
 }
 
-export default function GameLobby({ client, onMatchReady, onBack }: GameLobbyProps) {
+export default function GameLobby({
+	client,
+	initialSession = null,
+	initialError = null,
+	onMatchReady,
+	onBack,
+}: GameLobbyProps) {
 	const [playerName, setPlayerName] = useState("");
 	const [roomCode, setRoomCode] = useState("");
-	const [session, setSession] = useState<LobbySession | null>(null);
+	const [session, setSession] = useState<LobbySession | null>(initialSession);
 	const [isLoading, setIsLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<string | null>(initialError);
 	const snapshot = useLobbySnapshot(session);
 	const matchStarted = useRef(false);
 
@@ -36,7 +48,17 @@ export default function GameLobby({ client, onMatchReady, onBack }: GameLobbyPro
 		setIsLoading(true);
 
 		try {
-			setSession(await action());
+			const connectedSession = await action();
+			setSession(connectedSession);
+			try {
+				saveLobbyReconnectionToken(connectedSession.reconnectionToken);
+			} catch (cause) {
+				setError(
+					cause instanceof Error
+						? `Connected, but reload recovery could not be saved: ${cause.message}`
+						: "Connected, but reload recovery could not be saved.",
+				);
+			}
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Could not connect to the lobby.");
 		} finally {
@@ -55,6 +77,7 @@ export default function GameLobby({ client, onMatchReady, onBack }: GameLobbyPro
 
 		try {
 			await session.leave();
+			clearLobbyReconnectionToken();
 			setSession(null);
 			onBack();
 		} catch (cause) {

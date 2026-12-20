@@ -76,8 +76,49 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 			input: idle(), receivedAt: this.elapsed, nextShotAt: 0,
 		});
 		if (this.state.players.size === this.state.targetPlayers){
-
+			// colyseus method - close the room. No more players here
+			this.lock();
+			for (let row = 0; row < 5; row++) {
+				for (let col = 0; col < 8; col++) {
+					const enemy = new EnemyState();
+					enemy.x = 40 + col * 72;
+					enemy.y = 60 + row * 60;
+					this.state.enemies.set(`${row}-${col}`, enemy);
+				}
+			}
+			this.state.phase = "playing";
 		}
+	}
+
+	// Function fired when connection is lost
+	async onDrop(client: Client){
+		const player = this.state.players.get(client.sessionId);
+		if (player) player.connected = false;
+		const control = this.controls.get(client.sessionId);
+		if (control) control.input = idle();
+		try{
+			await this.allowReconnection(client, 15);
+		}catch{
+			// onleave is responsible for quit finalization
+		}
+	}
+
+	// bulit-in colyseus hook
+	onReconnect(client: Client){
+		const player = this.state.players.get(client.sessionId);
+		if (player) player.connected = true;
+	}
+
+	onLeave(client: Client){
+		this.state.players.delete(client.sessionId);
+		this.controls.delete(client.sessionId);
+		if (this.state.phase === "playing")
+			this.state.phase = "abandoned";
+	}
+
+	// function to create shot
+	private spawnShot(x: number, y:number, owner: string, enemy: boolean){
+		
 	}
 
 

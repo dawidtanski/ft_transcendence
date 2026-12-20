@@ -7,6 +7,7 @@
 .env.local
 node_modules
 *.log
-/COLYSEUS_WDROZENIE.md
-COLYSEUS_INSTRUKCJA.md
 *.diff
+*.md
+!README.md
+/storage/postgres.backup-*/

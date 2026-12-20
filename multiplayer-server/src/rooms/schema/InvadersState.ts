@@ -22,6 +22,7 @@ export const ShotState = schema({
 
 export const InvadersState = schema({
 	phase: t.string().default("waiting"),
+	targetPlayers: t.number().default(2),
 	players: t.map(PlayerState),
 	enemies: t.map(EnemyState),
 	shots: t.map(ShotState),

@@ -9,3 +9,4 @@ node_modules
 *.log
 /COLYSEUS_WDROZENIE.md
 COLYSEUS_INSTRUKCJA.md
+*.diff

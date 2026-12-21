@@ -118,6 +118,96 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 
 	// function to create shot
 	private spawnShot(x: number, y:number, owner: string, enemy: boolean){
+		const shot = new ShotState();
+		shot.x = x;
+		shot.y = y;
+		shot.owner = owner;
+		shot.enemy = enemy;
+		this.state.shots.set(String(++this.shotId), shot);
+	}
+
+	// Game simulation loop. deltaMs- time past since previous tick call
+	private tick(deltaMs: number){
+		this.elapsed += deltaMs;
+		if (this.state.phase !== "playing") return;
+		// If there's connection lost loss. Match is stopped
+		if ([...this.state.players.values()].some(p => !p.connected)) return;
+		const dt = deltaMs / 1000;
+
+		this.state.players.forEach((player, id) => {
+			const control = this.controls.get(id)!;
+			//LAG / window minimalizing protection
+			const input = this.elapsed - control.receivedAt > 250 ? idle () : control.input;
+			if (player.lives <= 0) return;
+
+			// checking if pressed keys  tells to move right or left
+			const axis = Number(input.right) - Number(input.left);
+			// counting player move and moving
+			player.x = Math.max(36, Math.min(764, player.x + axis * 240 * dt));
+
+			if (input.shoot && this.elapsed >= control.nextShotAt){
+				control.nextShotAt = this.elapsed + 400;
+				this.spawnShot(player.x, player.y - 30, id, false);
+			}
+		});
+		
+		// Enemies formation move
+		const enemies = [...this.state.enemies.values()];
+		// check for board overrun
+		const edge = enemies.some(e =>
+			e.x + this.direction * this.speed * dt < 24 ||
+			e.x + this.direction * this.speed * dt > 776
+		);
+		// Enemies vertical movement
+		if (edge){
+			this.direction *= -1;
+			enemies.forEach(e => {
+				e.y += 16;
+			});
+		}
+		// Enemies horizontal movement
+		enemies.forEach(e => { e.x += this.direction * this.speed * dt;});
+
+		// Check if passed the time since last alien shot and if there are any aliens
+		if (this.elapsed >= this.nextEnemyShotAt && enemies.length){
+			// determines the time until the enemy's next shot
+			this.nextEnemyShotAt = this.elapsed + 600 + Math.random() * 1200;
+			// Random select an enemy
+			const enemy = enemies[Math.floor(Math.random() * enemies.length)];
+			// create a shot
+			this.spawnShot(enemy.x, enemy.y + 25, "", true);
+
+			for (const [id, shot] of this.state.shots){
+				if (shot.y < -10 || shot.y > 650){
+					this.state.shots.delete(id);
+					continue;
+				}
+				if (shot.enemy){
+					for (const player of this.state.players.values()){
+						if (player.lives > 0 && hit(shot, player)){
+							player.lives--;
+							this.state.shots.delete(id);
+							break;
+						}
+					}
+				}else {
+					for (const [enemyId, enemy] of this.state.enemies){
+						if (hit(shot, enemy)){
+							this.state.enemies.delete(enemyId);
+							this.state.shots.delete(id);
+							const owner = this.state.players.get(shot.owner);
+							if (owner) owner.score += 10;
+							this.speed = Math.min(180, this.speed * 1.04);
+							break;
+						}
+					}
+				}
+			}
+			if (this.state.enemies.size === 0)
+				this.state.phase = "won";
+			else if (enemies.some( e => e.y >= 510) || [...this.state.players.values()].every(p => p.lives <= 0))
+				this.state.phase = "lost";
+		}
 		
 	}
 

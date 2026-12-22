@@ -1,81 +1,98 @@
+// test option
+
 "use client";
+
 import { useEffect, useRef } from "react";
+import type { GameMode, LobbySession } from "@/game/lobby-client";
+import LobbyStatus from "@/components/LobbyStatus";
 import { GAME_WIDTH, GAME_HEIGHT } from "@/game/config";
 
-type Props = { mode?: "solo" | "multi" };
+interface GameProps {
+	mode?: GameMode;
+	room?: LobbySession | null;
+}
 
-export default function Game({ mode = "solo" }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
+export default function Game({ mode = "solo", room = null }: GameProps) {
+	const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let game: import("phaser").Game | undefined;
-    let conn: import("@/game/net/types").Connection | undefined;
-    let cancelled = false;
+	useEffect(() => {
+		let game: import("phaser").Game | undefined;
+		let conn: import("@/game/net/types").Connection | undefined;
+		let cancelled = false;
 
-    (async () => {
-      // Imported here, so they only load in the browser
-      const Phaser = (await import("phaser")).default;
+		(async () => {
+			// Imported here, so they only load in the browser
+			const Phaser = (await import("phaser")).default;
 
-      // ?fake=1 forces multiplayer with a fake connection (for testing without a server)
-      const useFake = new URLSearchParams(window.location.search).has("fake");
-      const effectiveMode = useFake ? "multi" : mode;
+			// ?fake=1 forces multiplayer with a fake connection (for testing without a server)
+			const useFake = new URLSearchParams(window.location.search).has("fake");
+			const isMultiplayer = useFake || mode === "multiplayer";
 
-      let scenes: Phaser.Types.Scenes.SceneType[];
+			let scenes: Phaser.Types.Scenes.SceneType[];
 
-      if (effectiveMode === "multi") {
-        const MultiplayerScene = (await import("@/game/scenes/MultiplayerScene")).default;
-        scenes = [MultiplayerScene];
+			if (isMultiplayer) {
+				const MultiplayerScene = (await import("@/game/scenes/MultiplayerScene")).default;
+				scenes = [MultiplayerScene];
 
-        if (useFake) {
-          const { FakeConnection } = await import("@/game/net/FakeConnection");
-          conn = new FakeConnection();
-          if (process.env.NODE_ENV !== "production") (window as any).__fake = conn; // console testing
-        } else {
-          // TODO: const { ColyseusConnection } = await import("@/game/net/ColyseusConnection");
-          //       conn = await ColyseusConnection.join(...);
-          console.warn("Multiplayer connection not implemented yet. Use ?fake=1");
-          return;
-        }
-      } else {
-        const GameScene = (await import("@/game/scenes/GameScene")).default;
-        const GameOverScene = (await import("@/game/scenes/GameOverScene")).default;
-        scenes = [GameScene, GameOverScene];
-      }
+				if (useFake) {
+					const { FakeConnection } = await import("@/game/net/FakeConnection");
+					conn = new FakeConnection();
+					if (process.env.NODE_ENV !== "production") {
+						(window as unknown as { __fake?: typeof conn }).__fake = conn;
+					}
+				} else if (!room) {
+					console.warn("Multiplayer room session missing. Use ?fake=1 to test without a server.");
+					return;
+				}
+			} else {
+				const GameScene = (await import("@/game/scenes/GameScene")).default;
+				const GameOverScene = (await import("@/game/scenes/GameOverScene")).default;
+				scenes = [GameScene, GameOverScene];
+			}
 
-      if (cancelled || !ref.current) {
-        conn?.close();
-        return;
-      }
+			if (cancelled || !ref.current) {
+				conn?.close();
+				return;
+			}
 
-      // config
-      game = new Phaser.Game({
-        type: Phaser.AUTO,
-        parent: ref.current,
-        width: GAME_WIDTH,
-        height: GAME_HEIGHT,
-        scene: scenes,
-        physics: {
-          default: "arcade",
-        },
-        scale: {
-          mode: Phaser.Scale.FIT,
-          autoCenter: Phaser.Scale.CENTER_BOTH,
-        },
-        // hand the connection to the scenes before they start
-        callbacks: {
-          preBoot: (g) => {
-            if (conn) g.registry.set("connection", conn);
-          },
-        },
-      });
-    })();
+			game = new Phaser.Game({
+				type: Phaser.AUTO,
+				parent: ref.current,
+				width: GAME_WIDTH,
+				height: GAME_HEIGHT,
+				scene: scenes,
+				physics: {
+					default: "arcade",
+				},
+				scale: {
+					mode: Phaser.Scale.FIT,
+					autoCenter: Phaser.Scale.CENTER_BOTH,
+				},
+				callbacks: {
+					preBoot: (g) => {
+						g.registry.set("mode", isMultiplayer ? "multiplayer" : mode);
+						g.registry.set("room", room);
+						if (conn) g.registry.set("connection", conn);
+					},
+				},
+			});
+		})();
 
-    return () => {
-      cancelled = true;
-      conn?.close();
-      game?.destroy(true);
-    };
-  }, [mode]);
+		return () => {
+			cancelled = true;
+			conn?.close();
+			game?.destroy(true);
+		};
+	}, [mode, room]);
 
-  return <div ref={ref} className="w-full h-full rounded-lg overflow-hidden" />;
+	return (
+		<div className="relative h-full w-full overflow-hidden rounded-lg">
+			<div ref={ref} className="h-full w-full" />
+			{mode === "multiplayer" && room && (
+				<div className="absolute left-3 top-3 rounded bg-gray-950/90 px-3 py-2">
+					<LobbyStatus session={room} />
+				</div>
+			)}
+		</div>
+	);
 }

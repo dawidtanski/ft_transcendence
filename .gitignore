@@ -7,6 +7,7 @@
 .env.local
 node_modules
 *.log
-/storage/postgres.backup-*/
+*.diff
 *.md
 !README.md
+/storage/postgres.backup-*/

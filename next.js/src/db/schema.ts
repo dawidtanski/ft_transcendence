@@ -100,7 +100,7 @@ export const loginSessionsTable = pgTable("login_sessions", {
 ]);
 
 export const oauthLoginAttemptsTable = pgTable("oauth_login_attempts",{
-	
+
 	token_hash: varchar({ length: 255 }).primaryKey(),
 	state: text().notNull(),
 	nonce: text().notNull(),
@@ -118,3 +118,13 @@ export const loginRateLimitsTable = pgTable("login_rate_limits", {
 }, (table) => [
 	index("login_rate_limits_reset_idx").on(table.resetAt),
 ]);
+
+// for heartbeat
+export const userPresenceTable = pgTable("user_presence", {
+	userId: integer("user_id")
+		.primaryKey()
+		.references(() => usersTable.id, { onDelete: "cascade" }),
+	lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+});

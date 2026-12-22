@@ -1,8 +1,8 @@
 import "server-only"
 
 import { db } from "@/lib/db";
-import { usersTable } from "../schema";
-import { and, asc, desc, ilike, ne } from "drizzle-orm";
+import { usersTable, userPresenceTable } from "../schema";
+import { and, asc, desc, eq, ilike, ne, sql } from "drizzle-orm";
 
 
 
@@ -23,10 +23,12 @@ export async function searchUsers(
 	currentUserId: number,
 ) {
 	const nickname = query.trim();
-	if (nickname.length < 2 || nickname.length > 50) {
+
+	if (nickname.length < 2 || nickname.length > 50)
+	{
 		return [];
 	}
-	// for reserching like strandart text
+
 	const escapedNickname = nickname.replace(/[\\%_]/g, "\\$&");
 
 	return db
@@ -34,8 +36,17 @@ export async function searchUsers(
 			id: usersTable.id,
 			nickname: usersTable.nickname,
 			avatarURL: usersTable.avatarURL,
+			isOnline: sql<boolean>`coalesce(
+				${userPresenceTable.lastSeenAt}
+					> now() - interval '45 seconds',
+				false
+			)`,
 		})
 		.from(usersTable)
+		.leftJoin(
+			userPresenceTable,
+			eq(userPresenceTable.userId, usersTable.id),
+		)
 		.where(
 			and(
 				ne(usersTable.id, currentUserId),

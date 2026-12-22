@@ -1,23 +1,108 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ChatWindow from "@/components/ChatWindow";
 import UserSearch, { type SearchUser } from "@/components/UserSearch";
 import { readJsonResponse } from "@/lib/http/response";
+import ChatList, { type ChatSummary } from "@/components/ChatList";
 
 export default function Chat() {
 	const [isOpen, setIsOpen] = useState(false);
 	const [opening, setOpening] = useState(false);
 	const [error, setError] = useState("");
+	const [chats, setChats] = useState<ChatSummary[] | null>(null);
+	const [chatsError, setChatsError] = useState("");
 
 	const [activeChat, setActiveChat] = useState<{
 		id: number;
 		recipient: SearchUser;
 	} | null>(null);
 
+	const activeChatId = activeChat?.id ?? null;
+
+	useEffect(() => {
+		if (!isOpen || activeChatId !== null) {
+			return;
+		}
+
+		const controller = new AbortController();
+
+		async function loadChats() {
+			try {
+				const response = await fetch("/api/chats", {
+					cache: "no-store",
+					signal: controller.signal,
+				});
+
+				const data = await readJsonResponse<{ chats?: unknown }>(
+					response,
+					"Could not load conversations.",
+				);
+
+				if (!Array.isArray(data.chats) || !data.chats.every(isChatSummary)) {
+					throw new Error("Invalid conversations response.");
+				}
+
+				if (!controller.signal.aborted) {
+					setChats(data.chats);
+					setChatsError("");
+				}
+			} catch (error) {
+				if (!controller.signal.aborted) {
+					setChatsError(
+						error instanceof Error
+							? error.message
+							: "Could not load conversations.",
+					);
+				}
+			}
+		}
+
+		void loadChats();
+
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, activeChatId]);
+
+	function isChatSummary(value: unknown): value is ChatSummary {
+		if (!value || typeof value !== "object") {
+			return false;
+		}
+
+		const chat = value as Partial<ChatSummary>;
+		const recipient = chat.recipient;
+		const message = chat.lastMessage;
+
+		if (
+			!Number.isSafeInteger(chat.id) ||
+			Number(chat.id) <= 0 ||
+			typeof chat.createdAt !== "string" ||
+			!recipient ||
+			typeof recipient !== "object" ||
+			!Number.isSafeInteger(recipient.id) ||
+			recipient.id <= 0 ||
+			typeof recipient.nickname !== "string" ||
+			typeof recipient.avatarURL !== "string" ||
+			typeof recipient.isOnline !== "boolean"
+		) {
+			return false;
+		}
+
+		return message === null || (
+			typeof message === "object" &&
+			message !== null &&
+			Number.isSafeInteger(message.id) &&
+			message.id > 0 &&
+			Number.isSafeInteger(message.senderId) &&
+			message.senderId > 0 &&
+			typeof message.body === "string" &&
+			typeof message.createdAt === "string"
+		);
+	}
+
 	async function openChat(recipient: SearchUser) {
-		if (opening)
-		{
+		if (opening) {
 			return;
 		}
 
@@ -34,8 +119,7 @@ export default function Chat() {
 			const data = await readJsonResponse<{ chat?: { id?: unknown } }>(response, "Could not open the chat.");
 			const chatId = data.chat?.id;
 
-			if (typeof chatId !== "number" || !Number.isSafeInteger(chatId) || chatId <= 0)
-			{
+			if (typeof chatId !== "number" || !Number.isSafeInteger(chatId) || chatId <= 0) {
 				throw new Error("Could not open the chat.");
 			}
 
@@ -109,6 +193,31 @@ export default function Chat() {
 								)}
 
 								<UserSearch onSelect={openChat} disabled={opening} />
+								{chatsError && (
+									<p role="alert" className="mt-3 shrink-0 text-sm text-red-400">
+										{chatsError}
+									</p>
+								)}
+
+								{chats === null && !chatsError && (
+									<p role="status" className="mt-3 shrink-0 text-sm text-gray-400">
+										Loading conversations…
+									</p>
+								)}
+
+								{chats !== null && (
+									<ChatList
+										chats={chats}
+										disabled={opening}
+										onSelect={(chat) => {
+											setError("");
+											setActiveChat({
+												id: chat.id,
+												recipient: chat.recipient,
+											});
+										}}
+									/>
+								)}
 							</>
 						)}
 					</div>

@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
-import { chatsTable, messagesTable, usersTable } from "@/db/schema";
+import { chatsTable, messagesTable, usersTable, userPresenceTable, } from "@/db/schema";
 
 export async function getUserChats(currentUserId: number) {
 	if (
@@ -38,6 +38,9 @@ export async function getUserChats(currentUserId: number) {
 				id: recipient.id,
 				nickname: recipient.nickname,
 				avatarURL: recipient.avatarURL,
+				isOnline: sql<boolean>`coalesce(
+					${userPresenceTable.lastSeenAt}
+						> now() - interval '45 seconds', false )`,
 			},
 			lastMessage: {
 				id: lastMessage.id,
@@ -54,6 +57,10 @@ export async function getUserChats(currentUserId: number) {
 				then ${chatsTable.secondUserId}
 				else ${chatsTable.firstUserId}
 			end`),
+		)
+		.leftJoin(
+			userPresenceTable,
+			eq(userPresenceTable.userId, recipient.id),
 		)
 		.leftJoinLateral(lastMessage, sql`true`)
 		.where(

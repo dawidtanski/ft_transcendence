@@ -8,6 +8,7 @@ export type SearchUser = {
 	id: number;
 	nickname: string;
 	avatarURL: string;
+	isOnline: boolean;
 };
 
 type UserSearchProps = {
@@ -27,8 +28,7 @@ export default function UserSearch({
 	const search = query.trim();
 
 	useEffect(() => {
-		if (search.length < 2)
-		{
+		if (search.length < 2) {
 			return;
 		}
 
@@ -46,8 +46,7 @@ export default function UserSearch({
 					},
 				);
 
-				if (!response.ok)
-				{
+				if (!response.ok) {
 					throw new Error(
 						response.status === 401
 							? "Please sign in to search users."
@@ -57,25 +56,21 @@ export default function UserSearch({
 
 				const data = await readJsonResponse<{ users?: unknown }>(response, "Could not load users.");
 
-				if (!Array.isArray(data.users) || !data.users.every(isSearchUser))
-				{
+				if (!Array.isArray(data.users) || !data.users.every(isSearchUser)) {
 					throw new Error("Could not load users.");
 				}
 
-				if (!controller.signal.aborted)
-				{
+				if (!controller.signal.aborted) {
 					setUsers(data.users);
 				}
 			} catch (error) {
-				if (!controller.signal.aborted)
-				{
+				if (!controller.signal.aborted) {
 					setError(
 						error instanceof Error ? error.message : "Search failed.",
 					);
 				}
 			} finally {
-				if (!controller.signal.aborted)
-				{
+				if (!controller.signal.aborted) {
 					setLoading(false);
 				}
 			}
@@ -135,9 +130,19 @@ export default function UserSearch({
 									className="flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-lg bg-gray-800 p-3 text-left hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 disabled:cursor-wait disabled:opacity-60"
 								>
 									<UserAvatar user={user} size={40} />
-									<span className="min-w-0 text-sm [overflow-wrap:anywhere]">
-										{user.nickname}
-									</span>
+
+									<div className="min-w-0">
+										<p className="text-sm [overflow-wrap:anywhere]">
+											{user.nickname}
+										</p>
+
+										<p
+											className={`mt-1 text-xs ${user.isOnline ? "text-green-400" : "text-gray-400"
+												}`}
+										>
+											{user.isOnline ? "Online" : "Offline"}
+										</p>
+									</div>
 								</button>
 							</li>
 						))}
@@ -149,11 +154,11 @@ export default function UserSearch({
 }
 
 function isSearchUser(value: unknown): value is SearchUser {
-	if (!value || typeof value !== "object")
-	{
+	if (!value || typeof value !== "object") {
 		return false;
 	}
 	const user = value as Partial<SearchUser>;
 	return Number.isSafeInteger(user.id) && Number(user.id) > 0 &&
-		typeof user.nickname === "string" && typeof user.avatarURL === "string";
+		typeof user.nickname === "string" && typeof user.avatarURL === "string" &&
+		typeof user.isOnline === "boolean";
 }

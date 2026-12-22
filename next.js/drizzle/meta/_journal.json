@@ -50,6 +50,13 @@
       "when": 1797365086117,
       "tag": "0006_retire_legacy_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797947050938,
+      "tag": "0007_migration_713b69813109",
+      "breakpoints": true
     }
   ]
 }

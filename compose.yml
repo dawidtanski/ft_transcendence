@@ -126,6 +126,18 @@ services:
         condition: service_healthy
     volumes:
       - pgadmin-data:/var/lib/pgadmin
+  
+  colyseus:
+    build: ./multiplayer-server
+    init: true
+    environment:
+      NODE_ENV: development
+      PORT: "2567"
+    volumes:
+      - ./multiplayer-server/src:/src/app/src
+    networks:
+      - app-network
+    ## in the future colyseus may need to be also in db network
 
 volumes:
   pgadmin-data:
@@ -138,15 +150,3 @@ networks:
   db-network:
     name: db-network
     internal: true
-
-  colyseus:
-    build: ./multiplayer-server
-    init: true
-    environment:
-      NODE_ENV: development
-      PORT: "2567"
-    volumes:
-      - ./multiplayer-server/src:/src/app/src
-    networks:
-      - app-network
-    ## in the future colyseus may need to be also in db network

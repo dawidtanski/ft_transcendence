@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ChatWindow from "@/components/ChatWindow";
 import UserSearch, { type SearchUser } from "@/components/UserSearch";
 import { readJsonResponse } from "@/lib/http/response";
 import ChatList, { type ChatSummary } from "@/components/ChatList";
+import {
+	PRESENCE_POLL_MS,
+	PRESENCE_REQUEST_TIMEOUT_MS,
+} from "@/config/presence";
 
 export default function Chat() {
 	const [isOpen, setIsOpen] = useState(false);
@@ -12,6 +16,8 @@ export default function Chat() {
 	const [error, setError] = useState("");
 	const [chats, setChats] = useState<ChatSummary[] | null>(null);
 	const [chatsError, setChatsError] = useState("");
+	const [searchQuery, setSearchQuery] = useState("");
+	const openingController = useRef<AbortController | null>(null);
 
 	const [activeChat, setActiveChat] = useState<{
 		id: number;
@@ -19,93 +25,142 @@ export default function Chat() {
 	} | null>(null);
 
 	const activeChatId = activeChat?.id ?? null;
+	const isSearching = searchQuery.trim().length > 0;
 
 	useEffect(() => {
-		if (!isOpen || activeChatId !== null) {
+		if (!isOpen || activeChatId !== null || isSearching)
+		{
 			return;
 		}
 
-		const controller = new AbortController();
+		let disposed = false;
+		let halted = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let controller: AbortController | null = null;
 
 		async function loadChats() {
+			if (
+				disposed ||
+				halted ||
+				controller ||
+				document.visibilityState !== "visible"
+			) {
+				return;
+			}
+
+			const currentController = new AbortController();
+			controller = currentController;
+
+			const timeout = setTimeout(() => {
+				currentController.abort();
+			}, PRESENCE_REQUEST_TIMEOUT_MS);
+
 			try {
 				const response = await fetch("/api/chats", {
 					cache: "no-store",
-					signal: controller.signal,
+					signal: currentController.signal,
 				});
+
+				if (response.status === 401 || response.status === 403)
+				{
+					halted = true;
+
+					if (!disposed)
+					{
+						setChats(null);
+					}
+				}
 
 				const data = await readJsonResponse<{ chats?: unknown }>(
 					response,
 					"Could not load conversations.",
 				);
 
-				if (!Array.isArray(data.chats) || !data.chats.every(isChatSummary)) {
+				if (!Array.isArray(data.chats) || !data.chats.every(isChatSummary))
+				{
 					throw new Error("Invalid conversations response.");
 				}
 
-				if (!controller.signal.aborted) {
+				if (!disposed && !currentController.signal.aborted)
+				{
 					setChats(data.chats);
 					setChatsError("");
 				}
 			} catch (error) {
-				if (!controller.signal.aborted) {
+				if (!disposed)
+				{
 					setChatsError(
-						error instanceof Error
-							? error.message
-							: "Could not load conversations.",
+						currentController.signal.aborted
+							? "Request timed out. Will retry."
+							: error instanceof Error
+								? error.message
+								: "Could not load conversations.",
 					);
+				}
+			} finally {
+				clearTimeout(timeout);
+				controller = null;
+
+				if (
+					!disposed &&
+					!halted &&
+					document.visibilityState === "visible"
+				) {
+					clearTimeout(timer);
+
+					timer = setTimeout(() => {
+						void loadChats();
+					}, PRESENCE_POLL_MS);
 				}
 			}
 		}
 
+		function refresh() {
+			clearTimeout(timer);
+			void loadChats();
+		}
+
+		document.addEventListener("visibilitychange", refresh);
+		window.addEventListener("online", refresh);
+
 		void loadChats();
 
 		return () => {
-			controller.abort();
+			disposed = true;
+			clearTimeout(timer);
+			controller?.abort();
+
+			document.removeEventListener("visibilitychange", refresh);
+			window.removeEventListener("online", refresh);
 		};
-	}, [isOpen, activeChatId]);
+	}, [isOpen, activeChatId, isSearching]);
 
-	function isChatSummary(value: unknown): value is ChatSummary {
-		if (!value || typeof value !== "object") {
-			return false;
-		}
+	useEffect(() => {
+		return () => {
+			openingController.current?.abort();
+		};
+	}, []);
 
-		const chat = value as Partial<ChatSummary>;
-		const recipient = chat.recipient;
-		const message = chat.lastMessage;
-
-		if (
-			!Number.isSafeInteger(chat.id) ||
-			Number(chat.id) <= 0 ||
-			typeof chat.createdAt !== "string" ||
-			!recipient ||
-			typeof recipient !== "object" ||
-			!Number.isSafeInteger(recipient.id) ||
-			recipient.id <= 0 ||
-			typeof recipient.nickname !== "string" ||
-			typeof recipient.avatarURL !== "string" ||
-			typeof recipient.isOnline !== "boolean"
-		) {
-			return false;
-		}
-
-		return message === null || (
-			typeof message === "object" &&
-			message !== null &&
-			Number.isSafeInteger(message.id) &&
-			message.id > 0 &&
-			Number.isSafeInteger(message.senderId) &&
-			message.senderId > 0 &&
-			typeof message.body === "string" &&
-			typeof message.createdAt === "string"
-		);
+	function closeChatPanel() {
+		openingController.current?.abort();
+		openingController.current = null;
+		setOpening(false);
+		setIsOpen(false);
+		setChats(null);
+		setChatsError("");
+		setSearchQuery("");
+		setActiveChat(null);
+		setError("");
 	}
 
 	async function openChat(recipient: SearchUser) {
-		if (opening) {
+		if (opening || openingController.current)
+		{
 			return;
 		}
 
+		const controller = new AbortController();
+		openingController.current = controller;
 		setOpening(true);
 		setError("");
 
@@ -114,7 +169,18 @@ export default function Chat() {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ otherUserId: recipient.id }),
+				signal: controller.signal,
 			});
+
+			if (controller.signal.aborted)
+			{
+				return;
+			}
+
+			if (response.status === 401 || response.status === 403)
+			{
+				setChats(null);
+			}
 
 			const data = await readJsonResponse<{ chat?: { id?: unknown } }>(response, "Could not open the chat.");
 			const chatId = data.chat?.id;
@@ -123,16 +189,26 @@ export default function Chat() {
 				throw new Error("Could not open the chat.");
 			}
 
-			setActiveChat({
-				id: chatId,
-				recipient,
-			});
+			if (!controller.signal.aborted)
+			{
+				setActiveChat({
+					id: chatId,
+					recipient,
+				});
+			}
 		} catch (error) {
-			setError(
-				error instanceof Error ? error.message : "Could not open the chat.",
-			);
+			if (!controller.signal.aborted)
+			{
+				setError(
+					error instanceof Error ? error.message : "Could not open the chat.",
+				);
+			}
 		} finally {
-			setOpening(false);
+			if (openingController.current === controller)
+			{
+				openingController.current = null;
+				setOpening(false);
+			}
 		}
 	}
 
@@ -160,7 +236,7 @@ export default function Chat() {
 						<button
 							type="button"
 							aria-label="Close chat"
-							onClick={() => setIsOpen(false)}
+							onClick={closeChatPanel}
 							className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-lg"
 						>
 							✕
@@ -179,7 +255,9 @@ export default function Chat() {
 								key={activeChat.id}
 								chatId={activeChat.id}
 								recipient={activeChat.recipient}
+								onViewProfile={closeChatPanel}
 								onBack={() => {
+									setSearchQuery("");
 									setActiveChat(null);
 									setError("");
 								}}
@@ -192,20 +270,25 @@ export default function Chat() {
 									</p>
 								)}
 
-								<UserSearch onSelect={openChat} disabled={opening} />
-								{chatsError && (
+								<UserSearch
+									query={searchQuery}
+									onQueryChange={setSearchQuery}
+									onSelect={openChat}
+									disabled={opening}
+								/>
+								{!isSearching && chatsError && (
 									<p role="alert" className="mt-3 shrink-0 text-sm text-red-400">
 										{chatsError}
 									</p>
 								)}
 
-								{chats === null && !chatsError && (
+								{!isSearching && chats === null && !chatsError && (
 									<p role="status" className="mt-3 shrink-0 text-sm text-gray-400">
 										Loading conversations…
 									</p>
 								)}
 
-								{chats !== null && (
+								{!isSearching && chats !== null && (
 									<ChatList
 										chats={chats}
 										disabled={opening}
@@ -224,5 +307,42 @@ export default function Chat() {
 				</aside>
 			)}
 		</>
+	);
+}
+
+function isChatSummary(value: unknown): value is ChatSummary {
+	if (!value || typeof value !== "object")
+	{
+		return false;
+	}
+
+	const chat = value as Partial<ChatSummary>;
+	const recipient = chat.recipient;
+	const message = chat.lastMessage;
+
+	if (
+		!Number.isSafeInteger(chat.id) ||
+		Number(chat.id) <= 0 ||
+		typeof chat.createdAt !== "string" ||
+		!recipient ||
+		typeof recipient !== "object" ||
+		!Number.isSafeInteger(recipient.id) ||
+		recipient.id <= 0 ||
+		typeof recipient.nickname !== "string" ||
+		typeof recipient.avatarURL !== "string" ||
+		typeof recipient.isOnline !== "boolean"
+	) {
+		return false;
+	}
+
+	return message === null || (
+		typeof message === "object" &&
+		message !== null &&
+		Number.isSafeInteger(message.id) &&
+		message.id > 0 &&
+		Number.isSafeInteger(message.senderId) &&
+		message.senderId > 0 &&
+		typeof message.body === "string" &&
+		typeof message.createdAt === "string"
 	);
 }

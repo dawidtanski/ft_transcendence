@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
+import { isOnlineSql } from "@/db/queries/presence";
 import { chatsTable, messagesTable, usersTable, userPresenceTable, } from "@/db/schema";
 
 export async function getUserChats(currentUserId: number) {
@@ -38,9 +39,7 @@ export async function getUserChats(currentUserId: number) {
 				id: recipient.id,
 				nickname: recipient.nickname,
 				avatarURL: recipient.avatarURL,
-				isOnline: sql<boolean>`coalesce(
-					${userPresenceTable.lastSeenAt}
-						> now() - interval '45 seconds', false )`,
+				isOnline: isOnlineSql(userPresenceTable.lastSeenAt),
 			},
 			lastMessage: {
 				id: lastMessage.id,
@@ -74,6 +73,40 @@ export async function getUserChats(currentUserId: number) {
 			desc(sql`coalesce(${lastMessage.createdAt}, ${chatsTable.createdAt})`),
 			desc(chatsTable.id),
 		);
+}
+
+export async function getChatRecipientPresence(
+	chatId: number,
+	currentUserId: number,
+) {
+	const recipientId = sql<number>`case
+		when ${chatsTable.firstUserId} = ${currentUserId}
+		then ${chatsTable.secondUserId}
+		else ${chatsTable.firstUserId}
+	end`;
+
+	const [presence] = await db
+		.select({
+			userId: recipientId,
+			isOnline: isOnlineSql(userPresenceTable.lastSeenAt),
+		})
+		.from(chatsTable)
+		.leftJoin(
+			userPresenceTable,
+			eq(userPresenceTable.userId, recipientId),
+		)
+		.where(
+			and(
+				eq(chatsTable.id, chatId),
+				or(
+					eq(chatsTable.firstUserId, currentUserId),
+					eq(chatsTable.secondUserId, currentUserId),
+				),
+			),
+		)
+		.limit(1);
+
+	return presence ?? null;
 }
 
 export async function findOrCreatePrivateChat(

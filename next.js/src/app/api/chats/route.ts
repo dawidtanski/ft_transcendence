@@ -3,6 +3,7 @@ import { findOrCreatePrivateChat, getUserChats } from "@/db/queries/chats";
 import { usersTable } from "@/db/schema";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentChatSession } from "@/lib/chat/session";
 import {
 	AuthHttpError,
 	jsonResponse,
@@ -14,15 +15,15 @@ export const runtime = "nodejs";
 
 export async function GET() {
 	try {
-		const user = await getCurrentUser();
+		const session = await getCurrentChatSession();
 
-		if (!user)
+		if (!session)
 		{
 			throw new AuthHttpError(401, "Please sign in.");
 		}
 
 		// Use the session owner, never a user ID supplied by the browser.
-		const chats = await getUserChats(user.id);
+		const chats = await getUserChats(session.userId);
 
 		return jsonResponse({ chats });
 	} catch (error) {

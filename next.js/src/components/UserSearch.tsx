@@ -12,15 +12,18 @@ export type SearchUser = {
 };
 
 type UserSearchProps = {
+	query: string;
+	onQueryChange: (value: string) => void;
 	onSelect: (user: SearchUser) => void;
 	disabled?: boolean;
 };
 
 export default function UserSearch({
+	query,
+	onQueryChange,
 	onSelect,
 	disabled = false,
 }: UserSearchProps) {
-	const [query, setQuery] = useState("");
 	const [users, setUsers] = useState<SearchUser[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState("");
@@ -83,7 +86,11 @@ export default function UserSearch({
 	}, [query, search]);
 
 	return (
-		<div className="mt-4 flex min-h-0 flex-1 flex-col">
+		<div
+			className={`mt-4 flex min-h-0 flex-col ${
+				search.length > 0 ? "flex-1" : "shrink-0"
+			}`}
+		>
 			<input
 				type="search"
 				aria-label="Find users"
@@ -94,7 +101,7 @@ export default function UserSearch({
 				onChange={(event) => {
 					const value = event.target.value;
 
-					setQuery(value);
+					onQueryChange(value);
 					setUsers([]);
 					setError("");
 					setLoading(value.trim().length >= 2);
@@ -102,7 +109,10 @@ export default function UserSearch({
 				className="min-h-11 w-full rounded-lg bg-gray-800 p-3 text-base outline-none"
 			/>
 
-			<div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+			<div
+				hidden={search.length === 0}
+				className="mt-4 min-h-0 flex-1 overflow-y-auto"
+			>
 				<p role="status" className="text-sm text-gray-400">
 					{search.length < 2
 						? "Enter at least 2 characters."

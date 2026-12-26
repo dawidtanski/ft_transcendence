@@ -1,19 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import UserAvatar from "@/components/UserAvatar";
 import type { SearchUser } from "@/components/UserSearch";
 import { isChatMessage, mergeChatMessages, type ChatMessage } from "@/lib/chat/message";
 import { MAX_MESSAGE_LENGTH } from "@/config/chat";
+import {
+	PRESENCE_POLL_MS,
+	PRESENCE_REQUEST_TIMEOUT_MS,
+} from "@/config/presence";
 import { readJsonResponse } from "@/lib/http/response";
+
+type PresenceStatus = "checking" | "online" | "offline" | "unavailable";
 
 type ChatWindowProps = {
 	chatId: number;
 	recipient: SearchUser;
 	onBack: () => void;
+	onViewProfile: () => void;
 };
 
-export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProps) {
+export default function ChatWindow({ chatId, recipient, onBack, onViewProfile }: ChatWindowProps) {
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [userId, setUserId] = useState<number | null>(null);
 	const [draft, setDraft] = useState("");
@@ -23,6 +31,7 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 	const [sending, setSending] = useState(false);
 	const [historyError, setHistoryError] = useState("");
 	const [sendError, setSendError] = useState("");
+	const [presenceStatus, setPresenceStatus] = useState<PresenceStatus>("checking");
 	const historyRef = useRef<HTMLDivElement>(null);
 	const scrollToBottom = useRef(true);
 	const sendController = useRef<AbortController | null>(null);
@@ -186,6 +195,112 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 	}, [chatId]);
 
 	useEffect(() => {
+		if (unavailable)
+		{
+			return;
+		}
+
+		let disposed = false;
+		let halted = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let controller: AbortController | null = null;
+
+		async function loadPresence() {
+			if (
+				disposed ||
+				halted ||
+				controller ||
+				document.visibilityState !== "visible"
+			) {
+				return;
+			}
+
+			const currentController = new AbortController();
+			controller = currentController;
+
+			const timeout = setTimeout(() => {
+				currentController.abort();
+			}, PRESENCE_REQUEST_TIMEOUT_MS);
+
+			try {
+				const response = await fetch(`/api/chats/${chatId}/presence`, {
+					cache: "no-store",
+					signal: currentController.signal,
+				});
+
+				if (
+					response.status === 401 ||
+					response.status === 403 ||
+					response.status === 404
+				) {
+					halted = true;
+				}
+
+				const data = await readJsonResponse<{ presence?: unknown }>(
+					response,
+					"Could not load presence.",
+				);
+				const presence = data.presence;
+
+				if (
+					!presence ||
+					typeof presence !== "object" ||
+					!("userId" in presence) ||
+					presence.userId !== recipient.id ||
+					!("isOnline" in presence) ||
+					typeof presence.isOnline !== "boolean"
+				) {
+					throw new Error("Invalid presence response.");
+				}
+
+				if (!disposed && !currentController.signal.aborted)
+				{
+					setPresenceStatus(presence.isOnline ? "online" : "offline");
+				}
+			} catch {
+				if (!disposed)
+				{
+					setPresenceStatus("unavailable");
+				}
+			} finally {
+				clearTimeout(timeout);
+				controller = null;
+
+				if (
+					!disposed &&
+					!halted &&
+					document.visibilityState === "visible"
+				) {
+					clearTimeout(timer);
+
+					timer = setTimeout(() => {
+						void loadPresence();
+					}, PRESENCE_POLL_MS);
+				}
+			}
+		}
+
+		function refresh() {
+			clearTimeout(timer);
+			void loadPresence();
+		}
+
+		document.addEventListener("visibilitychange", refresh);
+		window.addEventListener("online", refresh);
+
+		void loadPresence();
+
+		return () => {
+			disposed = true;
+			clearTimeout(timer);
+			controller?.abort();
+
+			document.removeEventListener("visibilitychange", refresh);
+			window.removeEventListener("online", refresh);
+		};
+	}, [chatId, recipient.id, unavailable]);
+
+	useEffect(() => {
 		if (scrollToBottom.current && historyRef.current)
 		{
 			historyRef.current.scrollTop = historyRef.current.scrollHeight;
@@ -262,15 +377,41 @@ export default function ChatWindow({ chatId, recipient, onBack }: ChatWindowProp
 					</svg>
 				</button>
 
-				<UserAvatar user={recipient} size={44} />
+				<Link
+					href={`/users/${recipient.id}`}
+					prefetch={false}
+					onClick={onViewProfile}
+					aria-label={`View ${recipient.nickname}'s profile`}
+					className="flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500"
+				>
+					<UserAvatar user={recipient} size={44} />
+				</Link>
 
 				<div className="min-w-0">
 					<h3 id="conversation-title" className="text-sm font-semibold text-gray-100 [overflow-wrap:anywhere]">
 						{recipient.nickname}
 					</h3>
-					<p role="status" className="mt-1 text-xs text-gray-400">
-						{unavailable ? "Connection closed" : connected ? "Direct message" : "Connecting…"}
+					<p
+						role="status"
+						className={`mt-1 text-xs ${
+							!unavailable && presenceStatus === "online"
+								? "text-green-400"
+								: "text-gray-400"
+						}`}
+					>
+						{unavailable || presenceStatus === "unavailable"
+							? "Status unavailable"
+							: presenceStatus === "checking"
+								? "Checking status…"
+								: presenceStatus === "online"
+									? "Online"
+									: "Offline"}
 					</p>
+					{(unavailable || !connected) && (
+						<p role="status" className="mt-1 text-xs text-gray-400">
+							{unavailable ? "Connection closed" : "Connecting…"}
+						</p>
+					)}
 				</div>
 			</header>
 

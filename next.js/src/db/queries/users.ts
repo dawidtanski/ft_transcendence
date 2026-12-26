@@ -1,8 +1,9 @@
 import "server-only"
 
 import { db } from "@/lib/db";
+import { isOnlineSql } from "@/db/queries/presence";
 import { usersTable, userPresenceTable } from "../schema";
-import { and, asc, desc, eq, ilike, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, ne } from "drizzle-orm";
 
 
 
@@ -17,6 +18,34 @@ export async function getBestUsers() {
 		.limit(5);
 }
 
+
+export async function getPublicUserProfile(userId: number) {
+	if (
+		!Number.isSafeInteger(userId) ||
+		userId <= 0 ||
+		userId > 2_147_483_647
+	) {
+		return null;
+	}
+
+	const [user] = await db
+		.select({
+			id: usersTable.id,
+			nickname: usersTable.nickname,
+			avatarURL: usersTable.avatarURL,
+			points: usersTable.points,
+			isOnline: isOnlineSql(userPresenceTable.lastSeenAt),
+		})
+		.from(usersTable)
+		.leftJoin(
+			userPresenceTable,
+			eq(userPresenceTable.userId, usersTable.id),
+		)
+		.where(eq(usersTable.id, userId))
+		.limit(1);
+
+	return user ?? null;
+}
 
 export async function searchUsers(
 	query: string,
@@ -36,11 +65,7 @@ export async function searchUsers(
 			id: usersTable.id,
 			nickname: usersTable.nickname,
 			avatarURL: usersTable.avatarURL,
-			isOnline: sql<boolean>`coalesce(
-				${userPresenceTable.lastSeenAt}
-					> now() - interval '45 seconds',
-				false
-			)`,
+			isOnline: isOnlineSql(userPresenceTable.lastSeenAt),
 		})
 		.from(usersTable)
 		.leftJoin(

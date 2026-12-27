@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import GameLobby from "@/components/GameLobby";
 import MultiplayerResult from "@/components/MultiplayerResult";
 import { useLobbySnapshot } from "@/components/LobbyStatus";
+import { colyseusLobbyClient } from "@/game/net/ColyseusLobbyClient";
+
 import {
 	LobbyReconnectError,
-	unavailableLobbyClient,
 	type GameMode,
 	type LobbySession,
 } from "@/game/lobby-client";
@@ -31,12 +32,51 @@ export default function GamePage() {
 	const [reconnectError, setReconnectError] = useState<string | null>(null);
 	const recoveryChecked = useRef(false);
 
+		const sessionOwner = useRef<LobbySession | null>(null);
+	const mounted = useRef(true);
+	const recoveryPending = useRef(false);
+	const cleanupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const ownSession = useCallback((session: LobbySession) => {
+		sessionOwner.current = session;
+		setRoomSession(session);
+	}, []);
+
+	useEffect(() => {
+		mounted.current = true;
+		if (cleanupTimer.current) clearTimeout(cleanupTimer.current);
+		return () => {
+			mounted.current = false;
+			cleanupTimer.current = setTimeout(() => {
+				const session = sessionOwner.current;
+				sessionOwner.current = null;
+				if (session) void session.leave().catch(() => undefined);
+				try { clearLobbyReconnectionToken(); } catch { /* Navigation continues. */ }
+			}, 0);
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!roomSession) return;
+		let saved = "";
+		const save = () => {
+			if (roomSession.getSnapshot().connectionStatus === "disconnected" ||
+				saved === roomSession.reconnectionToken) return;
+			try {
+				saveLobbyReconnectionToken(roomSession.reconnectionToken);
+				saved = roomSession.reconnectionToken;
+			} catch { setReconnectError("Reload recovery could not be saved."); }
+		};
+		save();
+		return roomSession.subscribe(save);
+	}, [roomSession]);
+
+
 	const attemptReconnect = useCallback(async (token: string) => {
 		setIsRecovering(true);
 		setReconnectError(null);
 
 		try {
-			const session = await unavailableLobbyClient.reconnect(token);
+			const session = await colyseusLobbyClient.reconnect(token);
 			setRecoveredSession(session);
 			setMode("multiplayer");
 			setShowReconnectPanel(false);
@@ -233,7 +273,7 @@ export default function GamePage() {
 						</section>
 					) : mode === "multiplayer" ? (
 						<GameLobby
-							client={unavailableLobbyClient}
+							client={colyseusLobbyClient}
 							initialSession={recoveredSession}
 							initialError={leaveError ?? reconnectError}
 							onMatchReady={setRoomSession}

@@ -1,6 +1,5 @@
 import Phaser from "phaser";
 import type { Connection, GameSnapshot } from "../net/types";
-import { GAME_WIDTH, GAME_HEIGHT } from "../config";
 
 export default class MultiplayerScene extends Phaser.Scene {
   private conn!: Connection;
@@ -82,6 +81,16 @@ export default class MultiplayerScene extends Phaser.Scene {
   }
 
   private sendInput() {
+	// block control during pause
+	const snapshot = this.conn.getSnapshot();
+    const me = snapshot.players[this.conn.sessionId];
+    if (document.hidden || !document.hasFocus() || this.editing() ||
+        snapshot.phase !== "playing" || !me || me.lives <= 0 ||
+        Object.values(snapshot.players).some(p => !p.connected)) {
+      this.stopInput();
+      return;
+    }
+
     const input = {
       left: this.cursors.left.isDown,
       right: this.cursors.right.isDown,
@@ -110,21 +119,23 @@ export default class MultiplayerScene extends Phaser.Scene {
   };
 
     for (const [id, p] of Object.entries(s.players)) {
-    if (!p.connected) continue;
+    if (p.lives <= 0) continue;
     const isMe = id === this.conn.sessionId;
+	const tint = [0xffffff, 0x66ccff, 0xffbb66][Object.keys(s.players).indexOf(id)] ?? 0xffffff;
     if (isMe)
     {
-        draw(`p:${id}`, "player", p.x, GAME_HEIGHT - 30, 30, 16, undefined);
+        draw(`p:${id}`, "player", p.x, p.y ?? 550, 30, 16, tint);
     }
     else
     {
-        draw(`p:${id}`, "player2", p.x, GAME_HEIGHT - 30, 30, 16, undefined);
+        draw(`p:${id}`, "player2", p.x, p.y ?? 550, 30, 16, tint);
     }
 
     
   }
-  s.bullets.forEach((b) => draw(`b:${b.id}`, "bullet", b.x, b.y, 4, 12));
-  s.invaders.forEach((i) => draw(`i:${i.id}`, "invader", i.x, i.y, 24, 16));
+	s.bullets.forEach((b) => draw(`b:${b.id}`, "bullet", b.x, b.y, 4, 12,
+		b.enemy ? 0xff6666 : 0xffffff));
+	s.invaders.forEach((i) => draw(`i:${i.id}`, "invader", i.x, i.y, 24, 16));
 
     for (const [id, r] of this.shapes) {      // remove what the snapshot no longer has
       if (!seen.has(id)) { r.destroy(); this.shapes.delete(id); }

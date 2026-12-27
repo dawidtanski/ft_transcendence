@@ -40,8 +40,9 @@ export default function GameLobby({
 		) {
 			matchStarted.current = true;
 			onMatchReady(session);
+			onSessionCreated: (session: LobbySession) => void;
 		}
-	}, [onMatchReady, session, snapshot.connectionStatus, snapshot.phase]);
+	}, [onMatchReady, onSessionCreated, session, snapshot.connectionStatus, snapshot.phase]);
 
 	const connect = async (action: () => Promise<LobbySession>) => {
 		setError(null);

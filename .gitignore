@@ -10,4 +10,5 @@ node_modules
 *.diff
 *.md
 !README.md
+!AUDYT_PROJEKTU_I_PLAN_NAPRAW.md
 /storage/postgres.backup-*/

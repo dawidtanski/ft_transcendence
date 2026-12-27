@@ -44,7 +44,18 @@ export default class MultiplayerScene extends Phaser.Scene {
   create() {
     this.conn = this.registry.get("connection") as Connection;
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.events.once("shutdown", () => this.conn.close());
+	window.addEventListener("blur", this.stopInput);
+    document.addEventListener("visibilitychange", this.visibilityChanged);
+    window.addEventListener("focusin", this.focusChanged);
+    window.addEventListener("focusout", this.focusChanged);
+    this.events.once("shutdown", () => {
+      this.stopInput();
+      window.removeEventListener("blur", this.stopInput);
+      document.removeEventListener("visibilitychange", this.visibilityChanged);
+      window.removeEventListener("focusin", this.focusChanged);
+      window.removeEventListener("focusout", this.focusChanged);
+    });
+
 
     this.add.image(400, 300, "sky");
 

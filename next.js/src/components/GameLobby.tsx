@@ -21,6 +21,7 @@ export default function GameLobby({
 	initialSession = null,
 	initialError = null,
 	onMatchReady,
+	onSessionCreated,
 	onBack,
 }: GameLobbyProps) {
 	const [playerName, setPlayerName] = useState("");
@@ -30,6 +31,13 @@ export default function GameLobby({
 	const [error, setError] = useState<string | null>(initialError);
 	const snapshot = useLobbySnapshot(session);
 	const matchStarted = useRef(false);
+	const active = useRef(true);
+	const connecting = useRef(false);
+	useEffect(() => {
+		active.current = true;
+		return () => { active.current = false; };
+	}, []);
+
 
 	useEffect(() => {
 		if (
@@ -42,14 +50,23 @@ export default function GameLobby({
 			onMatchReady(session);
 			onSessionCreated: (session: LobbySession) => void;
 		}
-	}, [onMatchReady, onSessionCreated, session, snapshot.connectionStatus, snapshot.phase]);
+	}, [onMatchReady, session, snapshot.connectionStatus, snapshot.phase]);
 
 	const connect = async (action: () => Promise<LobbySession>) => {
+		if (connecting.current) return;
+		connecting.current = true;
+
 		setError(null);
 		setIsLoading(true);
 
 		try {
 			const connectedSession = await action();
+			if (!active.current) {
+				await connectedSession.leave();
+				return;
+			}
+			onSessionCreated(connectedSession);
+
 			setSession(connectedSession);
 			try {
 				saveLobbyReconnectionToken(connectedSession.reconnectionToken);
@@ -63,9 +80,13 @@ export default function GameLobby({
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Could not connect to the lobby.");
 		} finally {
-			setIsLoading(false);
+			connecting.current = false;
+			if (active.current) setIsLoading(false);
 		}
 	};
+
+	const leaveLobby
+
 
 	const leaveLobby = async () => {
 		if (!session) {
@@ -78,8 +99,9 @@ export default function GameLobby({
 
 		try {
 			await session.leave();
-			clearLobbyReconnectionToken();
+			try { clearLobbyReconnectionToken(); } catch { /* Room already left. */ }
 			setSession(null);
+
 			onBack();
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Could not leave the lobby.");

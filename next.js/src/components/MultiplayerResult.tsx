@@ -17,7 +17,12 @@ export default function MultiplayerResult({
 	error,
 	onPlayAgain,
 }: MultiplayerResultProps) {
-	const won = result.winnerId === session.playerId;
+	const title = result.outcome === "won" ? "Team victory" :
+    	result.outcome === "lost" ? "Team defeated" : "Match cancelled";
+	const ranking = result.outcome === "abandoned" ? "No winner: player left" :
+    	result.winnerId === null ? "Points: draw" :
+    `Points leader: ${result.scores.find(s => s.playerId === result.winnerId)?.name ?? "—"}`;
+
 
 	return (
 		<section className="flex flex-col items-center gap-6 p-6 text-center" aria-live="polite">

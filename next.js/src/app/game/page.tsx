@@ -203,6 +203,7 @@ export default function GamePage() {
 		setRoomSession(null);
 		setRecoveredSession(null);
 		setIsLeavingGame(false);
+		sessionOwner.current = null;
 	};
 
 	return (
@@ -215,7 +216,7 @@ export default function GamePage() {
 				</aside>
 			{/* CENTRE - THE GAME ITSELF */}
 			<main className="min-h-0 lg:col-span-3 flex flex-col items-center justify-center p-6 bg-gray-950">
-				<div className="w-full h-full lg:h-auto lg:aspect-video bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
+				<div className="w-full h-full lg:h-auto lg:aspect-[4/3] bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
 					{mode === "multiplayer" && roomSession && roomSnapshot.phase === "finished" && roomSnapshot.matchResult ? (
 						<MultiplayerResult
 							session={roomSession}
@@ -224,7 +225,8 @@ export default function GamePage() {
 							error={leaveError}
 							onPlayAgain={playAgain}
 						/>
-					) : mode === "solo" || (mode === "multiplayer" && roomSession) ? (
+					) : mode === "solo" || (mode === "multiplayer" && roomSession && roomSnapshot.phase === "ready") ? (
+
 						<div className="flex h-full w-full flex-col">
 							<div className="flex justify-end p-3">
 								<button
@@ -289,9 +291,10 @@ export default function GamePage() {
 					) : mode === "multiplayer" ? (
 						<GameLobby
 							client={colyseusLobbyClient}
-							initialSession={recoveredSession}
+							initialSession={roomSession ?? recoveredSession}
 							initialError={leaveError ?? reconnectError}
 							onMatchReady={setRoomSession}
+							onSessionCreated={ownSession}
 							onBack={returnToModes}
 						/>
 					) : (

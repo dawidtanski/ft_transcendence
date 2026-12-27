@@ -7,6 +7,7 @@ export interface LobbyPlayer {
 	id: string;
 	name: string;
 	connected: boolean;
+	lives: number;
 }
 
 export interface LobbySnapshot {

@@ -111,7 +111,7 @@ class Session implements LobbySession {
       connectionStatus: this.status,
       targetPlayers: s?.targetPlayers === 3 ? 3 : 2,
       phase: finished ? "finished" : s?.phase === "playing" ? "ready" : "waiting",
-      players: players.map(([id, p]) => ({ id, name: p.name, connected: p.connected })),
+      players: players.map(([id, p]) => ({ id, name: p.name, connected: p.connected, lives: p.lives })),
       opponentStatus: !teammates.length ? "absent" : disconnected ?
         s?.phase === "abandoned" ? "expired" : "disconnected" : "connected",
       // MVP has no synchronized deadline; show a pause without a countdown.

@@ -70,6 +70,10 @@ export default function LobbyStatus({ session }: LobbyStatusProps) {
 				{snapshot.players.map(player => (
 					<li key={player.id}>
 						{player.name}{player.id === session.playerId ? " (you)" : ""}: {player.connected ? "connected" : "disconnected"}
+						{" "}
+						<span className="whitespace-nowrap text-red-400" aria-label={`${player.lives} lives`}>
+							<span aria-hidden="true">{"♥".repeat(Math.max(0, player.lives))} ({player.lives})</span>
+						</span>
 					</li>
 				))}
 			</ul>

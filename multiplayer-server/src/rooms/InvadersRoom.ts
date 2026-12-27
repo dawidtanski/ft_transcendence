@@ -88,8 +88,12 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 			throw new Error("Name must have 1-24 characters");
 		const player = new PlayerState();
 		const positions = this.state.targetPlayers === 2 ? [260,540] : [160, 400, 640];
-		const occupied = new Set([...this.state.players.values()]);
-		player.x = this.state.players.size === 0 ? 260 : 540;
+		const occupied = new Set([...this.state.players.values()].map(p => p.slot));
+		const slot = positions.findIndex((_, index) => !occupied.has(index));
+		if (slot < 0) throw new Error("Room full");
+		player.name = name;
+		player.slot = slot;
+		player.x = positions[slot];
 		this.state.players.set(client.sessionId, player);
 		this.controls.set(client.sessionId, {
 			input: idle(), receivedAt: this.elapsed, nextShotAt: 0,

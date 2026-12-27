@@ -184,6 +184,13 @@ export default function GameLobby({
 					<option value="3">3 players</option>
 				</select>
 			</label>
+			<label className="flex flex-col gap-2 text-sm font-medium">Players in a new room
+			<select value={targetPlayers} disabled={isLoading}
+			onChange={event => setTargetPlayers(event.target.value === "3" ? 3 : 2)}
+			className="rounded border border-gray-600 bg-gray-900 px-3 py-2">
+			<option value="2">2 players</option>
+			<option value="3">3 players</option>
+			</select></label>
 
 			<button
 				type="button"

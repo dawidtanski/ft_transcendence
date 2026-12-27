@@ -27,8 +27,8 @@ export default function MultiplayerResult({
 	return (
 		<section className="flex flex-col items-center gap-6 p-6 text-center" aria-live="polite">
 			<div>
-				<h2 className="text-4xl font-bold">{won ? "You won" : "You lost"}</h2>
-				<p className="mt-2 text-gray-300">Final scores</p>
+				<h2 className="text-4xl font-bold">{title}</h2>
+				<p className="mt-2 text-gray-300">{ranking}</p>
 			</div>
 
 			<ol className="w-full max-w-sm divide-y divide-gray-700 rounded border border-gray-700 bg-gray-900">

@@ -1,5 +1,5 @@
-export type PlayerSnap = { x: number; score: number; lives: number; connected: boolean };
-export type BulletSnap = { id: string; x: number; y: number; owner: string };
+export type PlayerSnap = { x: number; y?:number; score: number; lives: number; connected: boolean };
+export type BulletSnap = { id: string; x: number; y: number; owner: string, enemy?: boolean };
 export type InvaderSnap = { id: string; x: number; y: number };
 
 export type GameSnapshot = {

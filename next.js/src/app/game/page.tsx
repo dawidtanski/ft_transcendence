@@ -80,6 +80,11 @@ export default function GamePage() {
 
 		try {
 			const session = await colyseusLobbyClient.reconnect(token);
+						if (!mounted.current) {
+				await session.leave();
+				return;
+			}
+			ownSession(session);
 			setRecoveredSession(session);
 			setMode("multiplayer");
 			setShowReconnectPanel(false);
@@ -107,9 +112,11 @@ export default function GamePage() {
 			}
 			setReconnectError(message);
 		} finally {
-			setIsRecovering(false);
+			recoveryPending.current = false;
+			if (mounted.current) setIsRecovering(false);
 		}
-	}, []);
+	}, [ownSession]);
+
 
 	useEffect(() => {
 		if (recoveryChecked.current) {
@@ -140,6 +147,10 @@ export default function GamePage() {
 	}, [attemptReconnect]);
 
 	const returnToModes = () => {
+		sessionOwner.current = null;
+		setShowReconnectPanel(false);
+		setReconnectToken(null);
+		setReconnectError(null);
 		setMode(null);
 		setRoomSession(null);
 		setRecoveredSession(null);
@@ -152,7 +163,8 @@ export default function GamePage() {
 			setLeaveError(null);
 			try {
 				await roomSession.leave();
-				clearLobbyReconnectionToken();
+				try { clearLobbyReconnectionToken(); } catch { /* Room already left. */ }
+
 			} catch (cause) {
 				setLeaveError(cause instanceof Error ? cause.message : "Could not leave the room.");
 				setIsLeavingGame(false);

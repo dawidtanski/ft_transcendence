@@ -9,6 +9,25 @@ export default class MultiplayerScene extends Phaser.Scene {
   private lastInput = "";
   private nextInputAt = 0;
 
+    private stopInput = () => {
+    this.input.keyboard?.resetKeys();
+    this.lastInput = "";
+    this.nextInputAt = 0;
+    this.conn.sendInput({ left: false, right: false, fire: false });
+  };
+  private visibilityChanged = () => { if (document.hidden) this.stopInput(); };
+  private editing = () => {
+    const el = document.activeElement;
+    return el instanceof HTMLElement && (el.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+  };
+  private focusChanged = () => {
+    this.stopInput();
+    if (this.editing()) this.input.keyboard?.disableGlobalCapture();
+    else this.input.keyboard?.enableGlobalCapture();
+  };
+
+
 
   constructor() { super("multiplayer"); }
 

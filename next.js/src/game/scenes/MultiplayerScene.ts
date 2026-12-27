@@ -7,6 +7,8 @@ export default class MultiplayerScene extends Phaser.Scene {
   private shapes = new Map<string, Phaser.GameObjects.Image>();
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private lastInput = "";
+  private nextInputAt = 0;
+
 
   constructor() { super("multiplayer"); }
 
@@ -56,7 +58,8 @@ export default class MultiplayerScene extends Phaser.Scene {
       fire: this.cursors.space.isDown,
     };
     const key = JSON.stringify(input);
-    if (key === this.lastInput) return;        // only send when something changed
+    if (key === this.lastInput && this.time.now < this.nextInputAt) return;
+    this.nextInputAt = this.time.now + 50;
     this.lastInput = key;
     this.conn.sendInput(input);
   }

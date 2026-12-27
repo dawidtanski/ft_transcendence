@@ -20,15 +20,15 @@ export interface LobbySnapshot {
 }
 
 export interface MatchScore {
-	outcome: "won" | "lost" | "abandoned";
-	winnerId: string | null;
-	scores: readonly MatchScore[];
-
+	playerId: string;
+	name: string;
+	score: number;
 }
 
 export interface MatchResult {
-	winnerId: string;
-	scores: readonly [MatchScore, MatchScore];
+	outcome: "won" | "lost" | "abandoned";
+	winnerId: string | null;
+	scores: readonly MatchScore[];
 }
 
 export interface LobbySession {

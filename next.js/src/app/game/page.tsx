@@ -72,6 +72,9 @@ export default function GamePage() {
 
 
 	const attemptReconnect = useCallback(async (token: string) => {
+		if (recoveryPending.current) return;
+		recoveryPending.current = true;
+
 		setIsRecovering(true);
 		setReconnectError(null);
 

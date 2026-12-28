@@ -57,6 +57,13 @@
       "when": 1797947050938,
       "tag": "0007_migration_713b69813109",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798413678281,
+      "tag": "0008_add_friendships_and_blocks",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,8 @@ import { check,
 	timestamp,
 	unique,
 	uniqueIndex,
-	varchar, } from "drizzle-orm/pg-core";
+	varchar,
+	primaryKey, } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable(
 	"users",
@@ -128,3 +129,105 @@ export const userPresenceTable = pgTable("user_presence", {
 		.notNull()
 		.defaultNow(),
 });
+
+// One row represents a pending request or an accepted friendship
+export const friendshipsTable = pgTable("friendships", {
+	id: integer().primaryKey().generatedAlwaysAsIdentity(),
+
+	// Store the smaller ID first so reverse requests use the same pair
+	// Account deletion also removes related requests and friendships
+	firstUserId: integer("first_user_id")
+		.notNull()
+		.references(() => usersTable.id, { onDelete: "cascade" }),
+
+	secondUserId: integer("second_user_id")
+		.notNull()
+		.references(() => usersTable.id, { onDelete: "cascade" }),
+
+	// Pair ordering does not identify who sent the request
+	requestedBy: integer("requested_by")
+		.notNull()
+		.references(() => usersTable.id, { onDelete: "cascade" }),
+
+	status: varchar("status", { length: 10 })
+		.notNull()
+		.default("pending"),
+
+	createdAt: timestamp("created_at", { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+
+	// Filled by the server when the recipient accepts the request
+	acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+}, (table) => [
+	// Prevent duplicate relationships between the same two users
+	unique("friendships_users_unique").on(
+		table.firstUserId,
+		table.secondUserId,
+	),
+
+	// Enforce pair ordering and prevent requests to yourself
+	check(
+		"friendships_users_order",
+		sql`${table.firstUserId} < ${table.secondUserId}`,
+	),
+
+	// The sender must be one of the relationship participants
+	check(
+		"friendships_requester_is_participant",
+		sql`${table.requestedBy} IN (
+			${table.firstUserId},
+			${table.secondUserId}
+		)`,
+	),
+
+	check(
+		"friendships_status_check",
+		sql`${table.status} IN ('pending', 'accepted')`,
+	),
+
+	// Pending requests have no acceptance date
+	// Accepted friendships must have an acceptance date
+	check(
+		"friendships_accepted_at_check",
+		sql`(
+			${table.status} = 'pending'
+			AND ${table.acceptedAt} IS NULL
+		) OR (
+			${table.status} = 'accepted'
+			AND ${table.acceptedAt} IS NOT NULL
+		)`,
+	),
+
+	// The unique pair index already supports lookups by the first user
+	index("friendships_second_user_idx").on(table.secondUserId),
+]);
+
+// Each user controls their own direction of a block
+export const userBlocksTable = pgTable("user_blocks", {
+	blockerId: integer("blocker_id")
+		.notNull()
+		.references(() => usersTable.id, { onDelete: "cascade" }),
+
+	blockedId: integer("blocked_id")
+		.notNull()
+		.references(() => usersTable.id, { onDelete: "cascade" }),
+
+	createdAt: timestamp("created_at", { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+}, (table) => [
+	// Prevent duplicate blocks in the same direction
+	primaryKey({
+		name: "user_blocks_pk",
+		columns: [table.blockerId, table.blockedId],
+	}),
+
+	check(
+		"user_blocks_not_self",
+		sql`${table.blockerId} <> ${table.blockedId}`,
+	),
+
+	// Support lookups and cascading account deletion by the blocked user
+	index("user_blocks_blocked_user_idx").on(table.blockedId),
+]);

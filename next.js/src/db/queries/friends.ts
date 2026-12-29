@@ -99,6 +99,8 @@ export async function sendFriendRequest(
 				id: friendshipsTable.id,
 				requestedBy: friendshipsTable.requestedBy,
 				status: friendshipsTable.status,
+				createdAt: friendshipsTable.createdAt,
+				acceptedAt: friendshipsTable.acceptedAt,
 			});
 
 		if (created)
@@ -112,6 +114,8 @@ export async function sendFriendRequest(
 				id: friendshipsTable.id,
 				requestedBy: friendshipsTable.requestedBy,
 				status: friendshipsTable.status,
+				createdAt: friendshipsTable.createdAt,
+				acceptedAt: friendshipsTable.acceptedAt,
 			})
 			.from(friendshipsTable)
 			.where(
@@ -265,6 +269,7 @@ export async function acceptFriendRequest(
 				id: friendshipsTable.id,
 				requestedBy: friendshipsTable.requestedBy,
 				status: friendshipsTable.status,
+				createdAt: friendshipsTable.createdAt,
 				acceptedAt: friendshipsTable.acceptedAt,
 			})
 			.from(friendshipsTable)
@@ -338,6 +343,7 @@ export async function acceptFriendRequest(
 				id: friendshipsTable.id,
 				requestedBy: friendshipsTable.requestedBy,
 				status: friendshipsTable.status,
+				createdAt: friendshipsTable.createdAt,
 				acceptedAt: friendshipsTable.acceptedAt,
 			});
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import UserAvatar from "@/components/UserAvatar";
+import FriendshipActions from "@/components/friends/FriendshipActions";
 import { getPublicUserProfile } from "@/db/queries/users";
 import { requireUser } from "@/lib/auth/session";
 
@@ -83,6 +84,17 @@ export default async function PlayerProfilePage({
 							</dd>
 						</dl>
 					</div>
+
+					{viewer.id !== user.id && (
+						<FriendshipActions
+							key={`${viewer.id}:${user.id}`}
+							currentUserId={viewer.id}
+							otherUserId={user.id}
+							nickname={user.nickname}
+							avatarURL={user.avatarURL}
+							isOnline={user.isOnline}
+						/>
+					)}
 
 					<div className="flex flex-wrap gap-3">
 						<Link

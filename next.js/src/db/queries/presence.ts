@@ -2,8 +2,17 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { PRESENCE_TIMEOUT_SECONDS } from "@/config/presence";
 import { db } from "@/lib/db";
 import { userPresenceTable } from "@/db/schema";
+
+export function isOnlineSql(lastSeenAt: AnyPgColumn) {
+	return sql<boolean>`coalesce(
+		${lastSeenAt} > now() - ${PRESENCE_TIMEOUT_SECONDS} * interval '1 second',
+		false
+	)`;
+}
 
 export async function updatePresence(userId: number) {
 	if (

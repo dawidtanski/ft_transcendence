@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import {
+	PRESENCE_HEARTBEAT_MS,
+	PRESENCE_REQUEST_TIMEOUT_MS,
+	PRESENCE_RETRY_MS,
+} from "@/config/presence";
 
 export default function PresenceHeartbeat() {
 	useEffect(() => {
@@ -16,10 +21,11 @@ export default function PresenceHeartbeat() {
 
 			const currentController = new AbortController();
 			controller = currentController;
+			let retryDelay = PRESENCE_RETRY_MS;
 
 			const timeout = setTimeout(() => {
 				currentController.abort();
-			}, 10_000);
+			}, PRESENCE_REQUEST_TIMEOUT_MS);
 
 			try {
 				const response = await fetch("/api/heartbeat", {
@@ -33,9 +39,9 @@ export default function PresenceHeartbeat() {
 					signal: currentController.signal,
 				});
 
-				if (response.status === 401 || response.status === 403)
+				if (response.ok)
 				{
-					stopped = true;
+					retryDelay = PRESENCE_HEARTBEAT_MS;
 				}
 			} catch {
 				// Retry network failures on the next heartbeat.
@@ -49,7 +55,7 @@ export default function PresenceHeartbeat() {
 
 					timer = setTimeout(() => {
 						void heartbeat();
-					}, 15_000);
+					}, retryDelay);
 				}
 			}
 		}

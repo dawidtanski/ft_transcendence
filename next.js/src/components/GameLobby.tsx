@@ -13,6 +13,7 @@ interface GameLobbyProps {
 	initialSession?: LobbySession | null;
 	initialError?: string | null;
 	onMatchReady: (session: LobbySession) => void;
+	onSessionCreated?: (session: LobbySession) => void;
 	onBack: () => void;
 }
 
@@ -21,15 +22,24 @@ export default function GameLobby({
 	initialSession = null,
 	initialError = null,
 	onMatchReady,
+	onSessionCreated,
 	onBack,
 }: GameLobbyProps) {
 	const [playerName, setPlayerName] = useState("");
 	const [roomCode, setRoomCode] = useState("");
+	const [targetPlayers, setTargetPlayers] = useState<2 | 3>(2);
 	const [session, setSession] = useState<LobbySession | null>(initialSession);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(initialError);
 	const snapshot = useLobbySnapshot(session);
 	const matchStarted = useRef(false);
+	const active = useRef(true);
+	const connecting = useRef(false);
+	useEffect(() => {
+		active.current = true;
+		return () => { active.current = false; };
+	}, []);
+
 
 	useEffect(() => {
 		if (
@@ -44,11 +54,20 @@ export default function GameLobby({
 	}, [onMatchReady, session, snapshot.connectionStatus, snapshot.phase]);
 
 	const connect = async (action: () => Promise<LobbySession>) => {
+		if (connecting.current) return;
+		connecting.current = true;
+
 		setError(null);
 		setIsLoading(true);
 
 		try {
 			const connectedSession = await action();
+			if (!active.current) {
+				await connectedSession.leave();
+				return;
+			}
+			onSessionCreated?.(connectedSession);
+
 			setSession(connectedSession);
 			try {
 				saveLobbyReconnectionToken(connectedSession.reconnectionToken);
@@ -60,13 +79,17 @@ export default function GameLobby({
 				);
 			}
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Could not connect to the lobby.");
+			if (active.current) {
+				setError(cause instanceof Error ? cause.message : "Could not connect to the lobby.");
+			}
 		} finally {
-			setIsLoading(false);
+			connecting.current = false;
+			if (active.current) setIsLoading(false);
 		}
 	};
 
 	const leaveLobby = async () => {
+		if (connecting.current) return;
 		if (!session) {
 			onBack();
 			return;
@@ -74,16 +97,21 @@ export default function GameLobby({
 
 		setError(null);
 		setIsLoading(true);
+		connecting.current = true;
 
 		try {
 			await session.leave();
-			clearLobbyReconnectionToken();
+			try { clearLobbyReconnectionToken(); } catch { /* Room already left. */ }
 			setSession(null);
+
 			onBack();
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Could not leave the lobby.");
+			if (active.current) {
+				setError(cause instanceof Error ? cause.message : "Could not leave the lobby.");
+			}
 		} finally {
-			setIsLoading(false);
+			connecting.current = false;
+			if (active.current) setIsLoading(false);
 		}
 	};
 
@@ -91,8 +119,8 @@ export default function GameLobby({
 		return (
 			<section className="flex flex-col items-center gap-5 p-6 text-center" aria-live="polite">
 				<div>
-					<h2 className="text-3xl font-bold">Waiting for opponent</h2>
-					<p className="mt-2 text-gray-300">Share this room code with your opponent.</p>
+					<h2 className="text-3xl font-bold">Waiting for players ({snapshot.targetPlayers} required)</h2>
+					<p className="mt-2 text-gray-300">Share this room code with the other players.</p>
 				</div>
 				<LobbyStatus session={session} />
 				<p className="rounded border border-purple-400 bg-gray-900 px-6 py-3 font-mono text-2xl tracking-widest">
@@ -144,10 +172,23 @@ export default function GameLobby({
 				/>
 			</label>
 
+			<label className="flex flex-col gap-2 text-sm font-medium">
+				Players in a new room
+				<select
+					value={targetPlayers}
+					disabled={isLoading}
+					onChange={(event) => setTargetPlayers(event.target.value === "3" ? 3 : 2)}
+					className="rounded border border-gray-600 bg-gray-900 px-3 py-2"
+				>
+					<option value="2">2 players</option>
+					<option value="3">3 players</option>
+				</select>
+			</label>
+
 			<button
 				type="button"
 				disabled={!trimmedName || isLoading}
-				onClick={() => connect(() => client.createRoom(trimmedName))}
+				onClick={() => connect(() => client.createRoom(trimmedName, targetPlayers))}
 				className="rounded bg-purple-600 px-5 py-3 font-semibold hover:bg-purple-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 disabled:cursor-not-allowed disabled:opacity-50"
 			>
 				{isLoading ? "Connecting..." : "Create room"}

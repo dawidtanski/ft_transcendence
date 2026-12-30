@@ -139,17 +139,6 @@ services:
       - app-network
     ## in the future colyseus may need to be also in db network
 
-  colyseus:
-    build: ./multiplayer-server
-    init: true
-    environment:
-      NODE_ENV: development
-      PORT: "2567"
-    volumes:
-      - ./multiplayer-server/src:/src/app/src
-    networks:
-      - app-network
-
 
 volumes:
   pgadmin-data:
@@ -162,15 +151,3 @@ networks:
   db-network:
     name: db-network
     internal: true
-
-  # colyseus:
-  #   build: ./multiplayer-server
-  #   init: true
-  #   environment:
-  #     NODE_ENV: development
-  #     PORT: "2567"
-  #   volumes:
-  #     - ./multiplayer-server/src:/src/app/src
-  #   networks:
-  #     - app-network
-  #   ## in the future colyseus may need to be also in db network

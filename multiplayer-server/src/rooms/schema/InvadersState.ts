@@ -1,6 +1,8 @@
 import { schema, t, type SchemaType} from "@colyseus/schema";
 
 export const PlayerState = schema({
+	name: t.string().default(""),
+	slot: t.number().default(0),
 	x: t.number().default(400),
 	y: t.number().default(550),
 	lives:t.number().default(3),

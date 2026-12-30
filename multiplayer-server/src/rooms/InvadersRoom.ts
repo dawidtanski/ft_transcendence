@@ -35,10 +35,26 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 	private speed = 30;
 	private nextEnemyShotAt = 1000;
 
+	private clearInputs() {
+		this.controls.forEach(control => {
+			control.input = idle();
+			control.receivedAt = -Infinity;
+		});
+	}
+
+	private finishMatch(phase: "won" | "lost" | "abandoned") {
+		if (this.state.phase !== "playing") return;
+		this.state.phase = phase;
+		this.clearInputs();
+		this.state.shots.clear();
+	}
+
+
 	onCreate(options: { players?: unknown}) {
 		if (options.players !== 2 && options.players !== 3)
-			throw new Error("Chooce 2 or 3 players");
+			throw new Error("Choose 2 or 3 players");
 		this.maxClients = options.players;
+		this.state.targetPlayers = options.players;
 		// Sets hot often server sens changes in this.state to player's browsers
 		// 1000 ms/ 50ms = 20/s
 		this.setPatchRate(50);
@@ -64,13 +80,20 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 		this.setSimulationInterval(deltaMs => this.tick(Math.min(deltaMs, 100)), 1000 / 60);
 	}
 
-	onJoin(client: Client){
+	onJoin(client: Client, options: { name?: unknown }){
 	// Client cannot join during match
 		if (this.state.phase !== "waiting") throw new Error("Match in progress");
+		const name = typeof options.name === "string" ? options.name.trim() : "";
+		if (!name || name.length > 24)
+			throw new Error("Name must have 1-24 characters");
 		const player = new PlayerState();
 		const positions = this.state.targetPlayers === 2 ? [260,540] : [160, 400, 640];
-		const occupied = new Set([...this.state.players.values()]);
-		player.x = this.state.players.size === 0 ? 260 : 540;
+		const occupied = new Set([...this.state.players.values()].map(p => p.slot));
+		const slot = positions.findIndex((_, index) => !occupied.has(index));
+		if (slot < 0) throw new Error("Room full");
+		player.name = name;
+		player.slot = slot;
+		player.x = positions[slot];
 		this.state.players.set(client.sessionId, player);
 		this.controls.set(client.sessionId, {
 			input: idle(), receivedAt: this.elapsed, nextShotAt: 0,
@@ -94,8 +117,7 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 	async onDrop(client: Client){
 		const player = this.state.players.get(client.sessionId);
 		if (player) player.connected = false;
-		const control = this.controls.get(client.sessionId);
-		if (control) control.input = idle();
+		this.clearInputs();
 		try{
 			await this.allowReconnection(client, 15);
 		}catch{
@@ -107,17 +129,24 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 	onReconnect(client: Client){
 		const player = this.state.players.get(client.sessionId);
 		if (player) player.connected = true;
+		this.clearInputs();
 	}
 
 	onLeave(client: Client){
-		this.state.players.delete(client.sessionId);
 		this.controls.delete(client.sessionId);
-		if (this.state.phase === "playing")
-			this.state.phase = "abandoned";
+		if (this.state.phase === "waiting") {
+			this.state.players.delete(client.sessionId);
+			return;
+		}
+		const player = this.state.players.get(client.sessionId);
+		if (player) player.connected = false;
+		this.finishMatch("abandoned");
+
 	}
 
 	// function to create shot
 	private spawnShot(x: number, y:number, owner: string, enemy: boolean){
+		if (this.state.shots.size >= 128) return;
 		const shot = new ShotState();
 		shot.x = x;
 		shot.y = y;
@@ -128,10 +157,11 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 
 	// Game simulation loop. deltaMs- time past since previous tick call
 	private tick(deltaMs: number){
-		this.elapsed += deltaMs;
+		
 		if (this.state.phase !== "playing") return;
 		// If there's connection lost loss. Match is stopped
 		if ([...this.state.players.values()].some(p => !p.connected)) return;
+		this.elapsed += deltaMs;
 		const dt = deltaMs / 1000;
 
 		this.state.players.forEach((player, id) => {
@@ -176,8 +206,10 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 			const enemy = enemies[Math.floor(Math.random() * enemies.length)];
 			// create a shot
 			this.spawnShot(enemy.x, enemy.y + 25, "", true);
+			}
 
 			for (const [id, shot] of this.state.shots){
+				shot.y += (shot.enemy ? 200 : -400) * dt;
 				if (shot.y < -10 || shot.y > 650){
 					this.state.shots.delete(id);
 					continue;
@@ -204,10 +236,11 @@ export class InvadersRoom extends Room<{ state: InvadersState }>{
 				}
 			}
 			if (this.state.enemies.size === 0)
-				this.state.phase = "won";
-			else if (enemies.some( e => e.y >= 510) || [...this.state.players.values()].every(p => p.lives <= 0))
-				this.state.phase = "lost";
-		}
+				this.finishMatch("won");
+			else if ([...this.state.enemies.values()].some(e => e.y >= 510) ||
+				[...this.state.players.values()].every(p => p.lives <= 0))
+					this.finishMatch("lost");
+
 		
 	}
 

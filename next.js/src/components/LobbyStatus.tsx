@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { LobbySession, LobbySnapshot } from "@/game/lobby-client";
 
 const EMPTY_SNAPSHOT: LobbySnapshot = {
 	connectionStatus: "connecting",
+	targetPlayers: 2,
 	phase: "waiting",
 	players: [],
 	opponentStatus: "absent",
@@ -31,31 +32,13 @@ interface LobbyStatusProps {
 
 export default function LobbyStatus({ session }: LobbyStatusProps) {
 	const snapshot = useLobbySnapshot(session);
-	const [now, setNow] = useState(0);
-	const opponentCount = snapshot.players.filter((player) => player.id !== session.playerId).length;
-	const opponent = snapshot.players.find((player) => player.id !== session.playerId);
-
-	useEffect(() => {
-		if (snapshot.opponentStatus !== "disconnected" || snapshot.opponentReconnectDeadline === null) {
-			return;
-		}
-
-		const timer = window.setInterval(() => setNow(Date.now()), 250);
-		return () => window.clearInterval(timer);
-	}, [snapshot.opponentReconnectDeadline, snapshot.opponentStatus]);
-
-	const opponentMessage =
-		snapshot.opponentStatus === "disconnected" && snapshot.opponentReconnectDeadline !== null
-			? `Opponent disconnected, waiting ${Math.ceil(Math.max(0, snapshot.opponentReconnectDeadline - now) / 1000)} s...`
-			: snapshot.opponentStatus === "disconnected"
-				? "Opponent disconnected"
-				: snapshot.opponentStatus === "expired"
-					? "Opponent did not reconnect"
-					: opponent
-						? `${opponent.name} connected`
-						: snapshot.phase === "ready"
-							? "Opponent connected"
-							: "Waiting for opponent";
+	const disconnected = snapshot.players.filter(
+		(player) => player.id !== session.playerId && !player.connected,
+	);
+	const opponentMessage = snapshot.phase === "finished" ? "Match finished" :
+		disconnected.length ? `Waiting for reconnection: ${disconnected.map(player => player.name).join(", ")}` :
+		snapshot.phase === "ready" ? "All players connected" :
+		`Waiting for players: ${snapshot.players.length}/${snapshot.targetPlayers}`;
 
 	return (
 		<div className="flex flex-col items-center gap-2 text-center" aria-live="polite">
@@ -82,7 +65,18 @@ export default function LobbyStatus({ session }: LobbyStatusProps) {
 					? "Lobby connection lost"
 					: opponentMessage}
 			</p>
-			<p className="text-xs text-gray-400">Players: {snapshot.players.length}/2 (opponent: {opponentCount})</p>
+			<p className="text-xs text-gray-400">Players: {snapshot.players.length}/{snapshot.targetPlayers}</p>
+			<ul className="text-xs text-gray-300">
+				{snapshot.players.map(player => (
+					<li key={player.id}>
+						{player.name}{player.id === session.playerId ? " (you)" : ""}: {player.connected ? "connected" : "disconnected"}
+						{" "}
+						<span className="whitespace-nowrap text-red-400" aria-label={`${player.lives} lives`}>
+							<span aria-hidden="true">{"♥".repeat(Math.max(0, player.lives))} ({player.lives})</span>
+						</span>
+					</li>
+				))}
+			</ul>
 		</div>
 	);
 }

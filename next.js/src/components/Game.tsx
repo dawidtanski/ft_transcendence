@@ -44,6 +44,8 @@ export default function Game({ mode = "solo", room = null }: GameProps) {
 					console.warn("Multiplayer room session missing. Use ?fake=1 to test without a server.");
 					return;
 				}
+				else
+					conn = room.connection;
 			} else {
 				const GameScene = (await import("@/game/scenes/GameScene")).default;
 				const GameOverScene = (await import("@/game/scenes/GameOverScene")).default;
@@ -86,8 +88,8 @@ export default function Game({ mode = "solo", room = null }: GameProps) {
 	}, [mode, room]);
 
 	return (
-		<div className="relative h-full w-full overflow-hidden rounded-lg">
-			<div ref={ref} className="h-full w-full" />
+		<div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg">
+			<div ref={ref} className="absolute inset-0" />
 			{mode === "multiplayer" && room && (
 				<div className="absolute left-3 top-3 rounded bg-gray-950/90 px-3 py-2">
 					<LobbyStatus session={room} />

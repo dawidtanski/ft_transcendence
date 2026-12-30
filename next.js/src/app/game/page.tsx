@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import GameLobby from "@/components/GameLobby";
 import MultiplayerResult from "@/components/MultiplayerResult";
 import { useLobbySnapshot } from "@/components/LobbyStatus";
+import { colyseusLobbyClient } from "@/game/net/ColyseusLobbyClient";
+
 import {
 	LobbyReconnectError,
-	unavailableLobbyClient,
 	type GameMode,
 	type LobbySession,
 } from "@/game/lobby-client";
@@ -31,12 +32,59 @@ export default function GamePage() {
 	const [reconnectError, setReconnectError] = useState<string | null>(null);
 	const recoveryChecked = useRef(false);
 
+		const sessionOwner = useRef<LobbySession | null>(null);
+	const mounted = useRef(true);
+	const recoveryPending = useRef(false);
+	const cleanupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const ownSession = useCallback((session: LobbySession) => {
+		sessionOwner.current = session;
+		setRoomSession(session);
+	}, []);
+
+	useEffect(() => {
+		mounted.current = true;
+		if (cleanupTimer.current) clearTimeout(cleanupTimer.current);
+		return () => {
+			mounted.current = false;
+			cleanupTimer.current = setTimeout(() => {
+				const session = sessionOwner.current;
+				sessionOwner.current = null;
+				if (session) void session.leave().catch(() => undefined);
+				try { clearLobbyReconnectionToken(); } catch { /* Navigation continues. */ }
+			}, 0);
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!roomSession) return;
+		let saved = "";
+		const save = () => {
+			if (roomSession.getSnapshot().connectionStatus === "disconnected" ||
+				saved === roomSession.reconnectionToken) return;
+			try {
+				saveLobbyReconnectionToken(roomSession.reconnectionToken);
+				saved = roomSession.reconnectionToken;
+			} catch { setReconnectError("Reload recovery could not be saved."); }
+		};
+		save();
+		return roomSession.subscribe(save);
+	}, [roomSession]);
+
+
 	const attemptReconnect = useCallback(async (token: string) => {
+		if (recoveryPending.current) return;
+		recoveryPending.current = true;
+
 		setIsRecovering(true);
 		setReconnectError(null);
 
 		try {
-			const session = await unavailableLobbyClient.reconnect(token);
+			const session = await colyseusLobbyClient.reconnect(token);
+						if (!mounted.current) {
+				await session.leave();
+				return;
+			}
+			ownSession(session);
 			setRecoveredSession(session);
 			setMode("multiplayer");
 			setShowReconnectPanel(false);
@@ -64,9 +112,11 @@ export default function GamePage() {
 			}
 			setReconnectError(message);
 		} finally {
-			setIsRecovering(false);
+			recoveryPending.current = false;
+			if (mounted.current) setIsRecovering(false);
 		}
-	}, []);
+	}, [ownSession]);
+
 
 	useEffect(() => {
 		if (recoveryChecked.current) {
@@ -97,6 +147,10 @@ export default function GamePage() {
 	}, [attemptReconnect]);
 
 	const returnToModes = () => {
+		sessionOwner.current = null;
+		setShowReconnectPanel(false);
+		setReconnectToken(null);
+		setReconnectError(null);
 		setMode(null);
 		setRoomSession(null);
 		setRecoveredSession(null);
@@ -109,7 +163,8 @@ export default function GamePage() {
 			setLeaveError(null);
 			try {
 				await roomSession.leave();
-				clearLobbyReconnectionToken();
+				try { clearLobbyReconnectionToken(); } catch { /* Room already left. */ }
+
 			} catch (cause) {
 				setLeaveError(cause instanceof Error ? cause.message : "Could not leave the room.");
 				setIsLeavingGame(false);
@@ -148,6 +203,7 @@ export default function GamePage() {
 		setRoomSession(null);
 		setRecoveredSession(null);
 		setIsLeavingGame(false);
+		sessionOwner.current = null;
 	};
 
 	return (
@@ -160,7 +216,7 @@ export default function GamePage() {
 				</aside>
 			{/* CENTRE - THE GAME ITSELF */}
 			<main className="min-h-0 lg:col-span-3 flex flex-col items-center justify-center p-6 bg-gray-950">
-				<div className="w-full h-full lg:h-auto lg:aspect-video bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
+				<div className="w-full h-full lg:h-auto lg:aspect-[4/3] bg-black rounded-lg shadow-2xl flex items-center justify-center border border-purple-500">
 					{mode === "multiplayer" && roomSession && roomSnapshot.phase === "finished" && roomSnapshot.matchResult ? (
 						<MultiplayerResult
 							session={roomSession}
@@ -169,7 +225,8 @@ export default function GamePage() {
 							error={leaveError}
 							onPlayAgain={playAgain}
 						/>
-					) : mode === "solo" || (mode === "multiplayer" && roomSession) ? (
+					) : mode === "solo" || (mode === "multiplayer" && roomSession && roomSnapshot.phase === "ready") ? (
+
 						<div className="flex h-full w-full flex-col">
 							<div className="flex justify-end p-3">
 								<button
@@ -233,10 +290,11 @@ export default function GamePage() {
 						</section>
 					) : mode === "multiplayer" ? (
 						<GameLobby
-							client={unavailableLobbyClient}
-							initialSession={recoveredSession}
+							client={colyseusLobbyClient}
+							initialSession={roomSession ?? recoveredSession}
 							initialError={leaveError ?? reconnectError}
 							onMatchReady={setRoomSession}
+							onSessionCreated={ownSession}
 							onBack={returnToModes}
 						/>
 					) : (
